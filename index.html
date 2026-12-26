@@ -1133,6 +1133,79 @@
 
   .float-txt { position: absolute; transform: translate(-50%,-50%); font-weight: 900; font-size: 13.5px; white-space: nowrap; text-shadow: 0 2px 4px #000, 0 0 6px #000; pointer-events: none; z-index: 26; animation: floatUp 0.92s ease-out forwards; }
   .float-txt.hurt { color: #ff5c77; font-size: 15px; }
+  
+  .thief-gliding {
+    position: absolute;
+    pointer-events: none;
+    z-index: 21;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.65s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.75));
+  }
+
+  .thief-trail-dot {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 11;
+    background: radial-gradient(circle, rgba(254,240,138,0.85) 0%, rgba(245,158,11,0.55) 55%, transparent 100%);
+    box-shadow: 0 0 10px rgba(250,204,21,0.65);
+    transform: translate(-50%, -50%);
+    animation: thiefTrailFade 0.9s ease-out forwards;
+  }
+  @keyframes thiefTrailFade {
+    0% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.25); }
+  }
+  .thief-trail-line {
+    position: absolute;
+    pointer-events: none;
+    z-index: 10;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    animation: thiefLineFade 0.85s ease-out forwards;
+  }
+  @keyframes thiefLineFade {
+    0% { opacity: 0.95; }
+    65% { opacity: 0.7; }
+    100% { opacity: 0; }
+  }
+  .thief-steal-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 3px solid #fde047;
+    box-shadow: 0 0 18px #f59e0b, inset 0 0 12px rgba(239,68,68,0.65);
+    pointer-events: none;
+    z-index: 25;
+    transform: translate(-50%, -50%) scale(0.25);
+    animation: thiefStealPop 0.7s ease-out forwards;
+  }
+  @keyframes thiefStealPop {
+    0% { transform: translate(-50%, -50%) scale(0.25); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(2.0); opacity: 0; }
+  }
+  .float-txt.steal {
+    color: #fef08a;
+    font-size: 16px;
+    background: rgba(153, 27, 27, 0.88);
+    border: 1.5px solid #fde047;
+    padding: 2px 8px;
+    border-radius: 999px;
+    box-shadow: 0 0 12px rgba(239,68,68,0.8), 0 3px 8px rgba(0,0,0,0.8);
+    animation: floatUpSteal 2.4s ease-out forwards;
+    z-index: 32;
+  }
+  @keyframes floatUpSteal {
+    0% { transform: translate(-50%, -30%) scale(0.65); opacity: 0; }
+    10% { transform: translate(-50%, -70%) scale(1.18); opacity: 1; }
+    20% { transform: translate(-50%, -85%) scale(1.0); opacity: 1; }
+    78% { transform: translate(-50%, -115%) scale(1.0); opacity: 1; }
+    100% { transform: translate(-50%, -145%) scale(0.95); opacity: 0; }
+  }
+
   .float-txt.heal { color: #4ade80; font-size: 14.5px; }
   .float-txt.dmg { color: #fff7d6; font-size: 14px; }
   .float-txt.crit { color: #fde047; font-size: 17px; }
@@ -1229,10 +1302,28 @@
     align-items: flex-end;
   }
   .trans-cart-mover {
-    font-size: 40px;
-    line-height: 1;
-    animation: cartPushRun 1.0s linear infinite;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    animation: cartPushRun 2.0s linear forwards;
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.75));
+  }
+  .trans-hero-walk {
+    width: 58px;
+    height: 58px;
+    object-fit: contain;
+  }
+  .trans-goblin-hop {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: goblinHop 0.34s ease-in-out infinite alternate;
+  }
+  @keyframes goblinHop {
+    from { transform: translateY(0) scale(1, 0.94); }
+    to { transform: translateY(-14px) scale(0.95, 1.06); }
   }
   @keyframes cartPushRun {
     0% { transform: translateX(-56px) translateY(0) rotate(-2deg); }
@@ -1399,11 +1490,87 @@
   #forge-anim-overlay { position: fixed; inset: 0; z-index: 62; background: rgba(10, 5, 3, 0.84); backdrop-filter: blur(4px); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px; }
   .forge-stage { position: relative; width: 290px; padding: 20px; border-radius: 22px; background: radial-gradient(circle at 50% 65%, rgba(234,88,12,0.34), #180d09 78%); border: 2px solid #b45309; box-shadow: 0 18px 46px rgba(0,0,0,0.85); display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; }
   .forge-stage.shake { animation: mineShakeHeavy 0.24s ease-out; }
-  .forge-hammer-svg { transform-origin: 78% 72%; transition: transform 0.08s ease-in; }
-  .forge-hammer-svg.strike { transform: rotate(-42deg) translate(-8px, 14px); }
+  .forge-hammer-svg { transform-origin: 85% 86%; transition: transform 0.085s cubic-bezier(0.3, 0.0, 0.9, 0.4); }
+  .forge-hammer-svg.strike { transform: rotate(-48deg) translate(-4px, 6px); }
   .forge-spark { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #fef08a; box-shadow: 0 0 8px #f97316; pointer-events: none; animation: chipFly 0.55s ease-out forwards; }
   .forge-result-card { position: relative; width: 100%; max-width: 320px; padding: 22px 18px; border-radius: 22px; background: linear-gradient(180deg, #2a1d14, #140e0a); border: 2px solid #facc15; box-shadow: 0 0 38px rgba(250,204,21,0.45), 0 18px 44px rgba(0,0,0,0.9); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; overflow: hidden; }
   .forge-result-card.fail { border-color: #ef4444; background: linear-gradient(180deg, #2b1315, #12080a); box-shadow: 0 0 34px rgba(239,68,68,0.4), 0 18px 44px rgba(0,0,0,0.9); animation: mineShake 0.42s ease-out; }
+  
+  /* ===== BLACKSMITH FORGE COMPLETION SHOWCASE ===== */
+  .bs-showcase-card {
+    position: relative; z-index: 3; width: 100%; max-width: 356px;
+    border-radius: 22px; padding: 20px 18px 20px;
+    background:
+      radial-gradient(ellipse at 50% 28%, rgba(249, 115, 22, 0.24) 0%, rgba(124, 45, 18, 0.28) 42%, rgba(20, 13, 10, 0.97) 78%),
+      linear-gradient(180deg, #271913 0%, #160f0c 55%, #0e0907 100%);
+    border: 3px solid var(--bs-accent, #f59e0b);
+    box-shadow:
+      inset 0 0 0 2px rgba(255, 237, 213, 0.14),
+      inset 0 0 34px rgba(234, 88, 12, 0.22),
+      0 0 38px rgba(249, 115, 22, 0.42),
+      0 24px 60px rgba(0, 0, 0, 0.92);
+    display: flex; flex-direction: column; align-items: center; gap: 9px; text-align: center;
+    overflow: hidden;
+    animation: rrCardAscend 0.5s cubic-bezier(0.18, 0.9, 0.32, 1.15) forwards;
+  }
+  .bs-rivet {
+    position: absolute; width: 9px; height: 9px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fef3c7, #92400e 65%, #451a03);
+    border: 1px solid #1c0f06; z-index: 5; pointer-events: none;
+  }
+  .bs-rivet.tl { top: 10px; left: 10px; } .bs-rivet.tr { top: 10px; right: 10px; }
+  .bs-rivet.bl { bottom: 10px; left: 10px; } .bs-rivet.br { bottom: 10px; right: 10px; }
+  .bs-badge {
+    position: relative; z-index: 3; padding: 3px 14px; border-radius: 999px;
+    font-size: 11px; font-weight: 900; letter-spacing: 2px; color: #fff7ed;
+    background: linear-gradient(90deg, #7c2d12, #c2410c, #7c2d12);
+    border: 1.5px solid #fdba74;
+    box-shadow: 0 0 12px rgba(249, 115, 22, 0.5);
+  }
+  .bs-title {
+    position: relative; z-index: 3; font-size: 18px; font-weight: 900; letter-spacing: 2.5px;
+    color: #ffedd5; text-shadow: 0 2px 10px rgba(234, 88, 12, 0.75);
+  }
+  .bs-anvil-stage {
+    position: relative; z-index: 3; width: 170px; height: 142px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .bs-heat-glow {
+    position: absolute; width: 150px; height: 150px; border-radius: 50%;
+    background: radial-gradient(circle, var(--bs-glow, rgba(251,146,60,0.45)) 0%, rgba(234,88,12,0.18) 48%, transparent 74%);
+    animation: rrPillarBreathe 2.4s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+  .bs-item-float {
+    position: relative; z-index: 4; margin-top: -16px;
+    animation: rrItemFloat 2.4s ease-in-out infinite alternate;
+    filter: drop-shadow(0 0 18px var(--bs-glow, rgba(251,146,60,0.75))) drop-shadow(0 6px 12px rgba(0,0,0,0.85));
+  }
+  .bs-item-name {
+    position: relative; z-index: 3; font-size: 20px; font-weight: 900;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+  }
+  .bs-stats-grid {
+    position: relative; z-index: 3; width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+    padding: 9px 10px; border-radius: 12px;
+    background: rgba(14, 9, 7, 0.78);
+    border: 1.5px solid rgba(251, 146, 60, 0.38);
+  }
+  .bs-stat-tile {
+    min-width: 90px; flex: 1 1 42%; padding: 5px 8px; border-radius: 8px;
+    background: linear-gradient(180deg, rgba(234,88,12,0.16), rgba(0,0,0,0.4));
+    border: 1px solid rgba(253,186,116,0.3);
+    font-size: 12px; font-weight: 900; color: #ffedd5;
+  }
+  .bs-ember {
+    position: fixed; width: var(--sz, 6px); height: var(--sz, 6px); border-radius: 50%;
+    pointer-events: none; z-index: 1;
+    background: radial-gradient(circle, #fef08a 0%, #f97316 55%, transparent 100%);
+    animation: rrStarDrift var(--dur, 3.6s) ease-out infinite;
+    animation-delay: var(--dl, 0s);
+    opacity: 0;
+  }
+
   .forge-result-rays { position: absolute; top: 45%; left: 50%; width: 320px; height: 320px; transform: translate(-50%,-50%); border-radius: 50%; background: repeating-conic-gradient(from 0deg, var(--rc, rgba(253,224,71,0.28)) 0deg 12deg, transparent 12deg 28deg); mask-image: radial-gradient(circle, #000 18%, transparent 72%); -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 72%); animation: lvupSpin 6s linear infinite; pointer-events: none; }
 
   /* ===== REGAL ANCIENT RELIC RESTORATION & SHOWCASE OVERLAY ===== */
@@ -2109,15 +2276,15 @@ const POTION_MAX_CARRY = 10;
 const POTION_HEAL_PCT = 0.40;
 
 const SKILL_SCROLLS = {
-  cyclone:   { id: "cyclone",   name: "技能卷：旋風斬", skillKey: "cyclone",   reqLv: 5,  rageCost: 40, price: 320,  color: "#fde047", desc: "橫掃 3×3 範圍，造成 1.5 倍攻擊力傷害（畫圈施放）。" },
-  ichimonji: { id: "ichimonji", name: "技能卷：一文字斬", skillKey: "ichimonji", reqLv: 10, rageCost: 50, price: 950,  color: "#7dd3fc", desc: "貫穿整排 5 格，造成 2.0 倍攻擊力傷害（水平橫斬施放）。" },
-  parry:     { id: "parry",     name: "技能卷：招架",     skillKey: "parry",     reqLv: 15, rageCost: 30, price: 2200, color: "#67e8f9", desc: "0.5 秒內減傷 70% 並於受擊時回復 10 怒氣（畫倒 V 施放）。" },
+  cyclone:   { id: "cyclone",   name: "技能卷：旋風斬", skillKey: "cyclone",   reqLv: 5,  rageCost: 40, price: 1000,  color: "#fde047", desc: "橫掃 3×3 範圍，造成 1.5 倍攻擊力傷害（畫圈施放）。" },
+  ichimonji: { id: "ichimonji", name: "技能卷：一文字斬", skillKey: "ichimonji", reqLv: 10, rageCost: 50, price: 5000,  color: "#7dd3fc", desc: "貫穿整排 5 格，造成 2.0 倍攻擊力傷害（水平橫斬施放）。" },
+  parry:     { id: "parry",     name: "技能卷：招架",     skillKey: "parry",     reqLv: 15, rageCost: 30, price: 20000, color: "#67e8f9", desc: "0.5 秒內減傷 70% 並於受擊時回復 10 怒氣（畫倒 V 施放）。" },
 };
 const SKILL_UNLOCK_LV = { cyclone: 5, ichimonji: 10, parry: 15 };
 const PICKAXE_TIERS = {
   1: { tier: 1, name: "銅礦十字鎬", atk: 0,  aspd: 0,    price: 0,    rarity: "common",    color: "#e2e8f0" },
-  2: { tier: 2, name: "精鐵十字鎬", atk: 8,  aspd: 0.06, price: 360,  rarity: "uncommon",  color: "#4ade80" },
-  3: { tier: 3, name: "銀紋十字鎬", atk: 18, aspd: 0.13, price: 1100, rarity: "rare",      color: "#38bdf8" },
+  2: { tier: 2, name: "精鐵十字鎬", atk: 8,  aspd: 0.06, price: 5000,  rarity: "uncommon",  color: "#4ade80" },
+  3: { tier: 3, name: "銀紋十字鎬", atk: 18, aspd: 0.13, price: 20000, rarity: "rare",      color: "#38bdf8" },
   4: { tier: 4, name: "血鋼十字鎬", atk: 32, aspd: 0.21, price: 0,    rarity: "legendary", color: "#fb923c" },
   5: { tier: 5, name: "秘銀聖鎬",   atk: 50, aspd: 0.30, price: 0,    rarity: "ancient",   color: "#fb7185" },
 };
@@ -2232,11 +2399,11 @@ const ORES = {
 };
 
 const INGOTS = {
-  copperIngot:  { id: "copperIngot",  name: "銅錠",   value: 22,  color: "#d97745", req: { copper: 3, dirt: 1 } },
-  ironIngot:    { id: "ironIngot",    name: "鐵錠",   value: 36,  color: "#94a3b8", req: { iron: 3, stone: 1 } },
-  silverIngot:  { id: "silverIngot",  name: "銀錠",   value: 62,  color: "#e2e8f0", req: { silver: 3, stone: 1 } },
-  goldIngot:    { id: "goldIngot",    name: "金錠",   value: 95,  color: "#facc15", req: { gold: 3, stone: 1 } },
-  bloodIngot:   { id: "bloodIngot",   name: "血鋼錠", value: 110, color: "#e11d48", req: { blood: 2, iron: 2 } },
+  copperIngot:  { id: "copperIngot",  name: "銅錠",   value: 22,  color: "#d97745", req: { copper: 2, stone: 1 } },
+  ironIngot:    { id: "ironIngot",    name: "鐵錠",   value: 36,  color: "#94a3b8", req: { iron: 2, copper: 1 } },
+  silverIngot:  { id: "silverIngot",  name: "銀錠",   value: 62,  color: "#e2e8f0", req: { silver: 2, iron: 1 } },
+  goldIngot:    { id: "goldIngot",    name: "金錠",   value: 95,  color: "#facc15", req: { gold: 3 } },
+  bloodIngot:   { id: "bloodIngot",   name: "血鋼錠", value: 110, color: "#e11d48", req: { blood: 4, diamond: 2 } },
   mithrilIngot: { id: "mithrilIngot", name: "秘銀錠", value: 245, color: "#67e8f9", req: { mithril: 3, diamond: 1 } },
 };
 
@@ -2364,6 +2531,24 @@ const EQUIP_TIER_IMAGES = {
   },
 };
 
+
+const EQUIP_TIER_REQ_LV = { 1: 1, 2: 6, 3: 12, 4: 20, 5: 30 };
+const EQUIP_TIER_BASE_LV = { 1: 3, 2: 8, 3: 14, 4: 22, 5: 32 };
+function getEquipTierReqLv(eqOrTier) {
+  const tier = typeof eqOrTier === "number" ? eqOrTier : (eqOrTier?.stage || getEquipTierForLevel(eqOrTier?.level || 1));
+  return EQUIP_TIER_REQ_LV[Math.max(1, Math.min(5, tier))] || 1;
+}
+function getEquipTier(eq) {
+  if (!eq) return 1;
+  return eq.stage || getEquipTierForLevel(eq.level || 1);
+}
+
+function renderEquipReqLvHTML(eq, prefix = "需 Lv.") {
+  const reqLv = getEquipTierReqLv(eq);
+  const ok = state.level >= reqLv;
+  return `<span style="color:${ok ? '#86efac' : '#f87171'};font-weight:900;">${prefix}${reqLv}${ok ? '' : '（等級不足）'}</span>`;
+}
+
 function getEquipTierForLevel(level) {
   const lv = Math.max(1, Number(level) || 1);
   if (lv <= 4) return 1;
@@ -2395,18 +2580,23 @@ function renderEquipIconHTML(eq, imgClass = "inv-slot-img", fallbackSize = 30) {
 
 
 const DUNGEON_TIERS = {
-  normal: { id: "normal", name: "一般", lvAdd: 2, weight: 60, hpMult: 1.0,  atkMult: 1.0,  expMult: 1.0,  goldMult: 1.0,  eqMult: 1.0,  relicMult: 1.0,  bonusEqChance: 0.00, themeClass: "theme-dungeon-normal" },
-  elite:  { id: "elite",  name: "菁英", lvAdd: 5, weight: 28, hpMult: 1.35, atkMult: 1.25, expMult: 1.55, goldMult: 1.55, eqMult: 1.32, relicMult: 1.50, bonusEqChance: 0.22, themeClass: "theme-dungeon-elite" },
-  abyss:  { id: "abyss",  name: "深淵", lvAdd: 8, weight: 12, hpMult: 1.85, atkMult: 1.55, expMult: 2.35, goldMult: 2.35, eqMult: 1.65, relicMult: 2.15, bonusEqChance: 0.38, themeClass: "theme-dungeon-abyss" },
+  normal: { id: "normal", name: "一般", maxFloors: 3, bossFloors: [3],       lvAdd: 2, weight: 60, hpMult: 1.0,  atkMult: 1.0,  expMult: 1.0,  goldMult: 1.0,  eqMult: 1.0,  relicMult: 1.0,  bonusEqChance: 0.00, themeClass: "theme-dungeon-normal" },
+  elite:  { id: "elite",  name: "菁英", maxFloors: 5, bossFloors: [5],       lvAdd: 5, weight: 28, hpMult: 1.35, atkMult: 1.25, expMult: 1.55, goldMult: 1.55, eqMult: 1.32, relicMult: 1.50, bonusEqChance: 0.22, themeClass: "theme-dungeon-elite" },
+  abyss:  { id: "abyss",  name: "深淵", maxFloors: 7, bossFloors: [3, 5, 7], lvAdd: 8, weight: 12, hpMult: 1.85, atkMult: 1.55, expMult: 2.35, goldMult: 2.35, eqMult: 1.65, relicMult: 2.15, bonusEqChance: 0.38, themeClass: "theme-dungeon-abyss" },
 };
+function getDungeonMaxFloors(tier = dungeonTier) { return (DUNGEON_TIERS[tier] && DUNGEON_TIERS[tier].maxFloors) || 3; }
+function isDungeonBossFloor(tier = dungeonTier, floor = dungeonFloor) {
+  const bf = (DUNGEON_TIERS[tier] && DUNGEON_TIERS[tier].bossFloors) || [3];
+  return bf.includes(floor);
+}
 
 const FLOOR_4_ORE_WEIGHTS = { iron: 14, silver: 14, gold: 16, blood: 16, mithril: 26, diamond: 14 };
 const FLOOR_THEMES = [
   { idx: 0, startDepth: 0,   name: "地表淺層", themeClass: "theme-0", bannerTitle: "0M 地表淺層", bannerSub: "礦脈 Lv.1～2・怪 Lv.1～2", veinLv: [1,1,2], monsterLv: [1,2], hpScale: 1.00, atkScale: 1.00, oreWeights: { dirt: 34, stone: 34, copper: 26, iron: 6 }, monsterRate: 0.12, specialRate: 0.16, monsters: ["slime","bat"], miniBoss: "mineBehemoth" },
-  { idx: 1, startDepth: 100, name: "銅鐵礦道", themeClass: "theme-1", bannerTitle: "100M 銅鐵礦道", bannerSub: "礦脈 Lv.1～3・怪 Lv.3～4", veinLv: [1,2,2,3], monsterLv: [3,4], hpScale: 1.06, atkScale: 1.04, oreWeights: { dirt: 16, stone: 28, copper: 28, iron: 16, silver: 8, gold: 4 }, monsterRate: 0.144, specialRate: 0.16, monsters: ["slime","goblin","beetle"], miniBoss: "copperGolem" },
-  { idx: 2, startDepth: 200, name: "赤血深窟", themeClass: "theme-2", bannerTitle: "200M 赤血深窟", bannerSub: "礦脈 Lv.2～4・怪 Lv.5～7", veinLv: [2,3,3,4], monsterLv: [5,7], hpScale: 1.18, atkScale: 1.12, oreWeights: { stone: 24, copper: 18, iron: 24, silver: 12, gold: 10, blood: 9, mithril: 3 }, monsterRate: 0.168, specialRate: 0.17, monsters: ["goblin","beetle","wraith"], miniBoss: "bloodLord" },
-  { idx: 3, startDepth: 300, name: "秘銀晶層", themeClass: "theme-3", bannerTitle: "300M 秘銀晶層", bannerSub: "礦脈 Lv.3～5・怪 Lv.10～13", veinLv: [3,3,4,4,5], monsterLv: [10,13], hpScale: 1.32, atkScale: 1.24, oreWeights: { stone: 14, iron: 22, silver: 16, gold: 14, blood: 14, mithril: 14, diamond: 6 }, monsterRate: 0.18, specialRate: 0.18, monsters: ["beetle","wraith","golem"], miniBoss: "mithrilSentinel" },
-  { idx: 4, startDepth: 400, name: "深淵聖核", themeClass: "theme-4", bannerTitle: "400M 深淵聖核", bannerSub: "礦脈 Lv.4～5・怪 Lv.17～22", veinLv: [4,4,5,5], monsterLv: [17,22], hpScale: 1.52, atkScale: 1.38, oreWeights: FLOOR_4_ORE_WEIGHTS, monsterRate: 0.204, specialRate: 0.19, monsters: ["wraith","golem"], miniBoss: "abyssWarden" },
+  { idx: 1, startDepth: 100, name: "銅鐵礦道", themeClass: "theme-1", bannerTitle: "100M 銅鐵礦道", bannerSub: "礦脈 Lv.1～3・怪 Lv.3～4", veinLv: [1,2,2,3], monsterLv: [3,4], hpScale: 1.06, atkScale: 1.04, oreWeights: { dirt: 16, stone: 28, copper: 28, iron: 16, silver: 8, gold: 4 }, monsterRate: 0.144, specialRate: 0.16, monsters: ["slime","goblin","beetle","speedImp"], miniBoss: "copperGolem" },
+  { idx: 2, startDepth: 200, name: "赤血深窟", themeClass: "theme-2", bannerTitle: "200M 赤血深窟", bannerSub: "礦脈 Lv.2～4・怪 Lv.5～7", veinLv: [2,3,3,4], monsterLv: [5,7], hpScale: 1.18, atkScale: 1.12, oreWeights: { stone: 24, copper: 18, iron: 24, silver: 12, gold: 10, blood: 9, mithril: 3 }, monsterRate: 0.168, specialRate: 0.17, monsters: ["goblin","beetle","wraith","speedImp","ironGuard","pyroMage"], miniBoss: "bloodLord" },
+  { idx: 3, startDepth: 300, name: "秘銀晶層", themeClass: "theme-3", bannerTitle: "300M 秘銀晶層", bannerSub: "礦脈 Lv.3～5・怪 Lv.10～13", veinLv: [3,3,4,4,5], monsterLv: [10,13], hpScale: 1.32, atkScale: 1.24, oreWeights: { stone: 14, iron: 22, silver: 16, gold: 14, blood: 14, mithril: 14, diamond: 6 }, monsterRate: 0.18, specialRate: 0.18, monsters: ["beetle","wraith","golem","ironGuard","arcMage","hexWitch"], miniBoss: "mithrilSentinel" },
+  { idx: 4, startDepth: 400, name: "深淵聖核", themeClass: "theme-4", bannerTitle: "400M 深淵聖核", bannerSub: "礦脈 Lv.4～5・怪 Lv.17～22", veinLv: [4,4,5,5], monsterLv: [17,22], hpScale: 1.52, atkScale: 1.38, oreWeights: FLOOR_4_ORE_WEIGHTS, monsterRate: 0.204, specialRate: 0.19, monsters: ["wraith","golem","pyroMage","hexWitch","frostWitch"], miniBoss: "abyssWarden" },
   { idx: 5, startDepth: 500, name: "燼火熔層", themeClass: "theme-5", bannerTitle: "500M 燼火熔層", bannerSub: "礦脈 Lv.4～5・怪 Lv.28～31", veinLv: [4,4,5,5], monsterLv: [28,31], hpScale: 1.78, atkScale: 1.56, oreWeights: FLOOR_4_ORE_WEIGHTS, monsterRate: 0.21, specialRate: 0.19, monsters: ["emberGolem","wraith","golem"], miniBoss: "emberColossus" },
   { idx: 6, startDepth: 600, name: "冥淵凍域", themeClass: "theme-6", bannerTitle: "600M 冥淵凍域", bannerSub: "礦脈 Lv.4～5・怪 Lv.35～39", veinLv: [4,4,5,5], monsterLv: [35,39], hpScale: 2.38, atkScale: 2.02, oreWeights: FLOOR_4_ORE_WEIGHTS, monsterRate: 0.215, specialRate: 0.19, monsters: ["frostWraith","emberGolem"], miniBoss: "frostScythe" },
   { idx: 7, startDepth: 700, name: "虛空星廊", themeClass: "theme-7", bannerTitle: "700M 虛空星廊", bannerSub: "礦脈 Lv.4～5・怪 Lv.43～47", veinLv: [4,4,5,5], monsterLv: [43,47], hpScale: 2.95, atkScale: 2.42, oreWeights: FLOOR_4_ORE_WEIGHTS, monsterRate: 0.22, specialRate: 0.19, monsters: ["voidHunter","frostWraith"], miniBoss: "voidArchon" },
@@ -2424,6 +2614,12 @@ const MONSTERS = {
   frostWraith: { id: "frostWraith", name: "冥淵冰靈",   hp: 225, atk: 34, atkCd: 2.05, exp: 125, gold: 105, color: "#38bdf8" },
   voidHunter:  { id: "voidHunter",  name: "虛空獵手",   hp: 270, atk: 40, atkCd: 1.85, exp: 158, gold: 132, color: "#a855f7" },
   chaosFiend:  { id: "chaosFiend",  name: "混沌古魔",   hp: 340, atk: 48, atkCd: 2.25, exp: 205, gold: 175, color: "#e11d48" },
+  speedImp:    { id: "speedImp",    name: "疾影刺妖",   hp: 44,  atk: 8,  atkCd: 1.25, exp: 30,  gold: 22,  color: "#2dd4bf", archetype: "speed" },
+  ironGuard:   { id: "ironGuard",   name: "重鎧戰兵",   hp: 150, atk: 13, atkCd: 2.85, exp: 48,  gold: 36,  color: "#94a3b8", archetype: "warrior" },
+  arcMage:     { id: "arcMage",     name: "奧術法師",   hp: 72,  atk: 15, atkCd: 2.60, exp: 52,  gold: 40,  color: "#60a5fa", archetype: "mage" },
+  pyroMage:    { id: "pyroMage",    name: "炎爆術士",   hp: 74,  atk: 14, atkCd: 2.75, exp: 56,  gold: 42,  color: "#fb923c", archetype: "flameMage" },
+  hexWitch:    { id: "hexWitch",    name: "封魔巫師",   hp: 68,  atk: 11, atkCd: 2.95, exp: 58,  gold: 44,  color: "#c084fc", archetype: "curser" },
+  frostWitch:  { id: "frostWitch",  name: "遲緩術靈",   hp: 70,  atk: 10, atkCd: 2.85, exp: 54,  gold: 42,  color: "#38bdf8", archetype: "slower" },
 };
 
 const WILD_MINIBOSSES = {
@@ -2487,6 +2683,7 @@ function defaultState() {
     pickaxeLv: 1,
     floorProgress: [0, 0, 0, 0, 0, 0, 0, 0, 0],
     maxDepth: 0,
+    worldBossCleared: {},
     ores: { dirt: 0, stone: 0, copper: 0, iron: 0, silver: 0, gold: 0, blood: 0, mithril: 0, diamond: 0 },
     ingots: { copperIngot: 0, ironIngot: 0, silverIngot: 0, goldIngot: 0, bloodIngot: 0, mithrilIngot: 0 },
     potions: { small: 3, med: 0, large: 0 },
@@ -2621,7 +2818,8 @@ function getHeroStats() {
     if (!eq) continue;
     maxHp += eq.hp || 0; atk += eq.atk || 0; def += eq.def || 0; aspd += eq.aspd || 0;
   }
-  const cd = Math.max(0.28, Math.min(1.0, 0.90 / (1 + aspd)));
+  const baseCd = Math.max(0.28, Math.min(1.0, 0.90 / (1 + aspd)));
+  const cd = (typeof playerSlowMs !== "undefined" && playerSlowMs > 0) ? Math.min(1.8, baseCd * 1.45) : baseCd;
   return { maxHp: Math.round(maxHp), atk: Math.round(atk), def: Math.round(def), aspd, cd };
 }
 function getCurrentProgressFloor() {
@@ -2676,7 +2874,13 @@ let lastGridPointerUpAt = 0;
 let flameTimers = [];
 let bossLeapLock = false, bossLeapTimers = [];
 let playerStunMs = 0, playerStunTotalMs = BOSS_LEAP_STUN_MS;
+let playerBurnMs = 0, playerBurnTick = 0;
+let playerPoisonMs = 0, playerPoisonTick = 0;
+let playerSilenceMs = 0;
+let playerSlowMs = 0;
 let parryEndAt = 0;
+let potionCdEndAt = 0;
+const POTION_CD_MS = 500;
 
 let pointerActive = false, pointerId = null, pointerStart = null;
 let strokePoints = [], strokePortalId = null;
@@ -2828,7 +3032,7 @@ const AudioEngine = (() => {
     shaper.curve = getParryClipCurve();
     shaper.oversample = "2x";
     const post = c.createGain();
-    post.gain.value = 0.96;
+    post.gain.value = 0.768; // -20% volume
     out.connect(shaper); shaper.connect(post); post.connect(master);
 
     // Metallic burst transient
@@ -2889,6 +3093,13 @@ const AudioEngine = (() => {
     else if (mat === "crystal") { tone("sine", 2640, 2580, 0.25, 0.12, 0.02); tone("sine", 3520, 3400, 0.28, 0.10, 0.06); }
   }
   function playPickup() { tone("sine", 740, 1180, 0.09, 0.14); tone("triangle", 1180, 1560, 0.08, 0.08, 0.04); }
+  function playEquip() {
+    if (!ensure() || state.muted) return;
+    // Crisp metallic buckle / armor equip clink
+    makeNoise(0.032, "bandpass", 3200, 1400, 0.22, 1.8, 0);
+    tone("triangle", 480, 760, 0.08, 0.18, 0);
+    tone("sine", 1120, 1480, 0.11, 0.14, 0.035);
+  }
   function playKeyPickup() {
     [659.25, 880, 1174.66, 1567.98].forEach((f, i) => {
       tone("triangle", f, f * 1.01, 0.30, 0.14, i * 0.055);
@@ -2991,16 +3202,31 @@ const AudioEngine = (() => {
   }
   function playFlameCharge() { makeNoise(0.35, "bandpass", 1200, 420, 0.32, 1.2); tone("sawtooth", 180, 95, 0.32, 0.18); }
   function playSnatch() { tone("sine", 540, 260, 0.12, 0.14); }
-  function playCoin() { tone("sine", 987, 1318, 0.09, 0.14); tone("triangle", 1318, 1760, 0.10, 0.09, 0.045); }
+  function playCoin() {
+    if (!ensure() || state.muted) return;
+    // Crisp metallic coin clink (high-frequency dual ring + transient strike)
+    makeNoise(0.022, "highpass", 6500, 4200, 0.20, 1.8, 0);
+    tone("sine", 2480, 2460, 0.11, 0.22, 0);
+    tone("triangle", 3720, 3690, 0.09, 0.13, 0.002);
+    tone("sine", 4960, 4920, 0.16, 0.11, 0.004);
+    // Quick second clink
+    tone("sine", 2820, 2800, 0.14, 0.18, 0.055);
+    tone("sine", 5640, 5600, 0.20, 0.10, 0.058);
+  }
   function playCoinCascade() {
     if (!ensure() || state.muted) return;
-    const notes = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0, 1760.0, 2349.32];
-    notes.forEach((f, i) => {
-      const d = i * 0.048 + Math.random() * 0.012;
-      tone("sine", f, f * 1.015, 0.11, 0.11, d, true);
-      tone("triangle", f * 1.5, f * 1.52, 0.07, 0.045, d + 0.015, true);
+    // Rapid metallic coins clinking together on buy/sell
+    const hits = [
+      [0.00, 2480, 0.20],
+      [0.05, 2960, 0.18],
+      [0.10, 2640, 0.21],
+      [0.16, 3320, 0.17],
+    ];
+    hits.forEach(([d, f, v]) => {
+      makeNoise(0.018, "highpass", 6200, 4000, v * 0.6, 2.0, d);
+      tone("sine", f, f * 0.992, 0.11, v, d);
+      tone("sine", f * 2.01, f * 1.995, 0.16, v * 0.5, d + 0.002);
     });
-    makeNoise(0.18, "highpass", 4200, 2200, 0.06, 1.4, 0.02, true);
   }
 
   function setBgm(mode) {
@@ -3282,7 +3508,7 @@ const AudioEngine = (() => {
     playHurt, playExplosion, playPortalClose, playMergeJump, playMergeTransform,
     playLevelUp, playAnvil, playForgeFail, playBossCharge, playBossThunder,
     playBossLeapWarn, playBossLeapJump, playBossSlam,
-    playFlameCharge, playSnatch, playCoin, playCoinCascade, setBgm, playDeathMusic, stopDeathMusic,
+    playFlameCharge, playSnatch, playCoin, playCoinCascade, playEquip, setBgm, playDeathMusic, stopDeathMusic,
   };
 })();
 
@@ -3458,6 +3684,18 @@ function renderMonsterSVG(id, tier = "normal", isMiniBoss = false) {
   switch (id) {
     case "slime": return `<svg viewBox="0 0 64 64"><path d="M12 46 Q10 16 32 16 Q54 16 52 46 Q48 54 32 54 Q16 54 12 46 Z" fill="${col}" stroke="#142914" stroke-width="3"/><circle cx="24" cy="39" r="4" fill="#111"/><circle cx="40" cy="39" r="4" fill="#111"/></svg>`;
     case "bat": return `<svg viewBox="0 0 64 64"><path d="M4 22 Q16 14 26 28 L38 28 Q48 14 60 22 Q54 38 44 38 L38 46 L26 46 L20 38 Q10 38 4 22 Z" fill="${col}" stroke="#1e1033" stroke-width="2.5"/><circle cx="27" cy="34" r="3" fill="#fde047"/><circle cx="37" cy="34" r="3" fill="#fde047"/></svg>`;
+    case "thief": return `<svg viewBox="0 0 64 64">
+      <circle cx="48" cy="28" r="11" fill="#d97706" stroke="#78350f" stroke-width="2.5"/>
+      <text x="48" y="32" font-size="11" font-weight="900" fill="#fef08a" text-anchor="middle">$</text>
+      <path d="M6 26 L16 20 L19 32 Z M44 26 L38 22 L39 31 Z" fill="#65a30d" stroke="#1a2e05" stroke-width="2"/>
+      <circle cx="26" cy="34" r="15" fill="#84cc16" stroke="#1a2e05" stroke-width="2.8"/>
+      <path d="M12 24 Q26 14 40 24 L38 18 Q26 10 14 18 Z" fill="#dc2626" stroke="#450a0a" stroke-width="2"/>
+      <rect x="13" y="27" width="26" height="9" rx="4.5" fill="#18181b" stroke="#000" stroke-width="1.5"/>
+      <circle cx="20" cy="31.5" r="2.8" fill="#fef08a"/>
+      <circle cx="32" cy="31.5" r="2.8" fill="#fef08a"/>
+      <path d="M18 41 Q26 46 34 40" stroke="#1a2e05" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M8 46 L17 39 L19 42 L10 49 Z" fill="#cbd5e1" stroke="#334155" stroke-width="1.4"/>
+    </svg>`;
     case "goblin": return `<svg viewBox="0 0 64 64"><path d="M8 28 L18 24 L20 34 Z M56 28 L46 24 L44 34 Z" fill="${col}" stroke="#1f2e0d" stroke-width="2"/><circle cx="32" cy="32" r="16" fill="${col}" stroke="#1f2e0d" stroke-width="3"/><circle cx="26" cy="30" r="3.5" fill="#facc15"/><circle cx="38" cy="30" r="3.5" fill="#facc15"/></svg>`;
     case "beetle": return `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="18" ry="18" fill="${col}" stroke="#3b1d0b" stroke-width="3"/><line x1="32" y1="18" x2="32" y2="54" stroke="#3b1d0b" stroke-width="2.5"/><circle cx="24" cy="28" r="3" fill="#fff"/><circle cx="40" cy="28" r="3" fill="#fff"/></svg>`;
     case "wraith": return `<svg viewBox="0 0 64 64"><path d="M16 52 L16 28 Q16 10 32 10 Q48 10 48 28 L48 52 L40 46 L32 54 L24 46 Z" fill="${col}" stroke="#082f49" stroke-width="2.8" opacity="0.92"/><circle cx="26" cy="28" r="4" fill="#082f49"/><circle cx="38" cy="28" r="4" fill="#082f49"/></svg>`;
@@ -3688,6 +3926,25 @@ function createBossAnchorTile(floorIdx) {
     merging: false, atkCount: 0, skillCycle: 0, skillTelegraphed: false, leapTelegraphed: false, leapTarget: null,
   };
 }
+
+function createWorldBossTile(floorIdx) {
+  const theme = FLOOR_THEMES[Math.max(0, Math.min(FLOOR_THEMES.length - 1, floorIdx))];
+  const milestoneDepth = (floorIdx + 1) * 100 - 10;
+  const scale = (2.6 + floorIdx * 0.85) * theme.hpScale;
+  const maxHp = Math.round(BOSS_TEMPLATE.baseHp * scale * MONSTER_STRENGTH_MULT);
+  return {
+    type: "monster", id: nextUid(), monsterId: BOSS_TEMPLATE.id,
+    name: `世界王・${theme.name}霸主`, lv: theme.monsterLv[1] + 5,
+    tier: "boss", isBoss: true, isBossAnchor: true, isWorldBoss: true,
+    worldBossFloorIdx: floorIdx, worldBossDepth: milestoneDepth,
+    isMiniBoss: false, w: 3, h: 3, hp: maxHp, maxHp,
+    atk: Math.round(BOSS_TEMPLATE.baseAtk * (1.45 + floorIdx * 0.35) * theme.atkScale * MONSTER_STRENGTH_MULT * BOSS_DMG_MULT),
+    atkCd: 2.1, atkTimer: 1.8,
+    exp: Math.round(BOSS_TEMPLATE.exp * (2.2 + floorIdx * 0.6)),
+    gold: Math.round(BOSS_TEMPLATE.gold * (2.5 + floorIdx * 0.7)),
+    merging: false, atkCount: 0, skillCycle: 0, skillTelegraphed: false, leapTelegraphed: false, leapTarget: null,
+  };
+}
 function createDynamiteTile() { return { type: "dynamite", id: nextUid(), armed: false }; }
 function createPortalTile(kind, tier = null, lv = null) { return { type: "portal", id: nextUid(), kind, tier, lv }; }
 function createChestTile() { return { type: "chest", id: nextUid(), opened: false, opening: false }; }
@@ -3772,7 +4029,7 @@ function generateMineGrid(forceChest = false) {
   }
 
   let initialMonsterBudget = DUNGEON_INIT_MONSTER_CAP;
-  if (dungeonFloor === 3) {
+  if (isDungeonBossFloor(dungeonTier, dungeonFloor)) {
     const br = 2, bc = 1;
     const boss = createBossAnchorTile(currentFloorIdx);
     grid[br][bc] = boss;
@@ -3806,12 +4063,12 @@ function generateMineGrid(forceChest = false) {
   dungeonFloorTotalVeins = veinCoords.length;
 
   for (let i = veinCoords.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [veinCoords[i], veinCoords[j]] = [veinCoords[j], veinCoords[i]]; }
-  if (dungeonFloor < 3 && freeCells.length) {
+  if (dungeonFloor < getDungeonMaxFloors(dungeonTier) && freeCells.length) {
     const [er, ec] = freeCells.shift();
     grid[er][ec] = createPortalTile("exit");
     dungeonPortalSpawned = true;
   }
-  if (dungeonFloor < 3 && veinCoords.length) {
+  if (dungeonFloor < getDungeonMaxFloors(dungeonTier) && veinCoords.length) {
     const [sr, sc] = veinCoords.shift();
     grid[sr][sc].hasStairs = true;
     dungeonStairsVeinIndex = 1;
@@ -3894,7 +4151,8 @@ function renderBossOverlay() {
   let anc = null;
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r]?.[c]?.isBossAnchor) { anc = { r, c, t: grid[r][c] }; break; }
   if (!anc) { layer.innerHTML = ""; return; }
-  const rc = getCellRect(anc.r, anc.c), bw = cellSize * 2 + cellGap, bh = cellSize * 2 + cellGap;
+  const _bwTiles = anc.t.w || 2, _bhTiles = anc.t.h || 2;
+  const rc = getCellRect(anc.r, anc.c), bw = cellSize * _bwTiles + cellGap * (_bwTiles - 1), bh = cellSize * _bhTiles + cellGap * (_bhTiles - 1);
   const pct = Math.max(0, Math.min(100, (anc.t.hp / anc.t.maxHp) * 100));
   const atkPct = Math.max(0, Math.min(100, (1 - anc.t.atkTimer / anc.t.atkCd) * 100));
   const isTgt = autoTarget && autoTarget.id === anc.t.id;
@@ -3912,7 +4170,7 @@ function renderBossOverlay() {
   }
   layer.innerHTML = `${targetHtml}<div id="boss-dom-${anc.t.id}" class="boss-entity ${isTgt ? "is-targeted" : ""} ${anc.t.leapTelegraphed ? "is-leap-crouch" : ""}" style="left:${rc.x}px;top:${rc.y}px;width:${bw}px;height:${bh}px;">
     ${anc.t.skillTelegraphed ? `<div class="boss-charge-ring"></div>` : anc.t.leapTelegraphed ? `<div class="boss-charge-ring leap"></div>` : ""}${renderBossSVG()}
-    <div class="boss-badge">Lv.${anc.t.lv} BOSS・${anc.t.name}</div>
+    <div class="boss-badge" style="${anc.t.isWorldBoss ? 'background:linear-gradient(90deg,#991b1b,#b45309,#991b1b);border-color:#fde047;font-size:11px;' : ''}">Lv.${anc.t.lv} ${anc.t.isWorldBoss ? '世界BOSS(3×3)' : 'BOSS'}・${anc.t.name}</div>
     <div class="skill-pips" style="top:19px;">
       <span class="skill-pip ${pipCount >= 1 || isSkillNext ? pipCls : ""}"></span>
       <span class="skill-pip ${pipCount >= 2 || isSkillNext ? pipCls : ""}"></span>
@@ -3931,6 +4189,11 @@ function resetBossLeapState() {
   const sh = document.getElementById("boss-air-shadow"); if (sh) sh.remove();
 }
 
+function clearPlayerDebuffs() {
+  playerBurnMs = 0; playerBurnTick = 0;
+  playerPoisonMs = 0; playerPoisonTick = 0;
+  playerSilenceMs = 0; playerSlowMs = 0;
+}
 function clearPlayerStun() {
   playerStunMs = 0;
   const ov = document.getElementById("stun-overlay"); if (ov) ov.classList.add("hidden");
@@ -3942,7 +4205,10 @@ function clearPlayerStun() {
 function applyPlayerStun(ms = BOSS_LEAP_STUN_MS) {
   playerStunTotalMs = Math.max(1, ms);
   playerStunMs = Math.max(playerStunMs, ms);
+  autoTarget = null;
+  lastAtkTime = performance.now();
   pointerActive = false; strokePoints = []; drawSwipeTrail();
+  renderMineGrid(true);
   updateStunUI();
   showToast(`💫 你被擊暈了 ${(ms / 1000).toFixed(0)} 秒！`);
 }
@@ -4153,7 +4419,7 @@ function buildTileInnerHTML(t) {
       ${t.isMiniBoss ? `<div class="miniboss-ring"></div>` : ""}
       ${renderMonsterSVG(t.monsterId, t.tier, t.isMiniBoss)}
     </div>
-    ${t.tier === "rare" ? `<div class="tier-badge rare">稀有</div>` : ""}
+    ${t.isThief ? `<div class="tier-badge" style="background:linear-gradient(90deg,#991b1b,#b45309);color:#fef08a;border:1px solid #fde047;">盜賊</div>` : (t.tier === "rare" ? `<div class="tier-badge rare">稀有</div>` : "")}
     ${t.tier === "elite" ? `<div class="tier-badge ${t.hasFlameCharge ? "elite-flame" : "elite"}">${t.hasFlameCharge ? "🔥菁英" : "菁英"}</div>` : ""}
     ${t.isMiniBoss ? `<div class="tier-badge miniboss">小BOSS</div>` : ""}
     ${t.hasFlameCharge ? `<div class="skill-pips"><span class="skill-pip ${fcPips >= 1 || isFlameNext ? "on" : ""}"></span><span class="skill-pip ${fcPips >= 2 || isFlameNext ? "on" : ""}"></span><span class="skill-pip ${isFlameNext ? "on" : ""}"></span></div>` : ""}
@@ -4339,7 +4605,35 @@ function executePushUpAdvance() {
   pushUpLock = true; wasPushUpReady = false; pushUpColsSig = ""; autoTarget = null;
   clearGroundFlames(); clearLinkedGlowOverlay();
   const arrowLayer = document.getElementById("pushup-arrow-layer"); if (arrowLayer) arrowLayer.innerHTML = "";
-  const prevFloorIdx = currentFloorIdx, nextDepth = currentDepth + PUSH_UP_DEPTH_STEP;
+  const prevFloorIdx = currentFloorIdx;
+  const rawNextDepth = currentDepth + PUSH_UP_DEPTH_STEP;
+  const milestoneDepth = (prevFloorIdx + 1) * 100 - 10;
+  const unclearedBoss = (prevFloorIdx < FLOOR_THEMES.length - 1) && !(state.worldBossCleared && state.worldBossCleared[prevFloorIdx]);
+  const hitMilestone = unclearedBoss && (
+    (currentDepth < milestoneDepth && rawNextDepth >= milestoneDepth) ||
+    (currentDepth === milestoneDepth)
+  );
+  if (hitMilestone) {
+    pushUpLock = false;
+    currentDepth = milestoneDepth;
+    if (currentDepth > state.maxDepth) state.maxDepth = currentDepth;
+    state.floorProgress[prevFloorIdx] = Math.max(state.floorProgress[prevFloorIdx] || 0, 90);
+    grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) grid[r][c] = createVeinTile(prevFloorIdx);
+    const br = 2, bc = 1;
+    const wb = createWorldBossTile(prevFloorIdx);
+    grid[br][bc] = wb;
+    for (let dr = 0; dr < 3; dr++) for (let dc = 0; dc < 3; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      grid[br + dr][bc + dc] = { type: "monster", isBossPart: true, anchorRow: br, anchorCol: bc, id: wb.id };
+    }
+    applyFloorThemeClass(); renderMineGrid(true); updateHUD(); saveState();
+    showFloorBanner(`⚠️ ${milestoneDepth}M 世界級 BOSS`, `3×3「${wb.name}」・擊敗後解鎖下一階層！`);
+    setTicker(`👑 抵達 ${milestoneDepth}m！必須擊敗 3×3 世界級 BOSS 才能進入下一階層。`);
+    syncCombatBgm();
+    return;
+  }
+  const nextDepth = rawNextDepth;
   const nextFloorIdx = Math.min(FLOOR_THEMES.length - 1, Math.floor(nextDepth / 100));
   const { newGrid, spawnedMonsters, spawnedPortal } = createNewNormalMineBoard(nextFloorIdx);
   const stage = document.getElementById("pushup-stage"), gridH = cellSize * ROWS + cellGap * (ROWS - 1);
@@ -4384,7 +4678,13 @@ function updateAutoTargetPosition() {
   let found = false;
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const t = grid[r]?.[c];
-    if (t && t.id === autoTarget.id && !t.isBossPart) { autoTarget.row = r; autoTarget.col = c; found = true; break; }
+    if (t && t.id === autoTarget.id && !t.isBossPart) {
+      if (autoTarget.kind === "monster" && (autoTarget.row !== r || autoTarget.col !== c)) {
+        autoTarget = null;
+        return;
+      }
+      autoTarget.row = r; autoTarget.col = c; found = true; break;
+    }
   }
   if (!found) autoTarget = null;
 }
@@ -4840,6 +5140,11 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
     grid[r][c] = createMonsterTile(currentFloorIdx);
     spawnBurst(r, c, "monster", 1.15); spawnFloatText(r, c, "發現怪物！", "hurt"); return;
   }
+  if (Math.random() < 0.06 && !hasGoblinThiefOnGrid()) {
+    grid[r][c] = createGoblinThiefTile(currentFloorIdx);
+    spawnBurst(r, c, "merge-elite", 1.35); spawnFloatText(r, c, "地精盜賊出現！", "crit");
+    setTicker("💰 敲破礦脈驚動了「地精盜賊」！牠會遊走並偷走掉落物，快點擊擊殺！"); return;
+  }
   if (Math.random() < VEIN_DYNAMITE_DROP_RATE) { grid[r][c] = createDynamiteTile(); spawnFloatText(r, c, "發現炸藥！", "bonus"); return; }
 
   const dt = inDungeon ? DUNGEON_TIERS[dungeonTier] : null;
@@ -4886,7 +5191,16 @@ function handleEnemyKilled(r, c, t) {
   const dt = inDungeon ? DUNGEON_TIERS[dungeonTier] : null;
   state.gold += t.gold; gainExp(t.exp);
   setTicker(`⚔️ 擊敗「${t.name}」 +${t.gold}金幣 +${t.exp}EXP`);
-  if (isBoss) { for (let rr = r; rr < r + 2; rr++) for (let cc = c; cc < c + 2; cc++) if (grid[rr]?.[cc]) grid[rr][cc] = createEmptyTile(); }
+  if (isBoss) {
+    const _bw = t.w || 2, _bh = t.h || 2;
+    for (let rr = r; rr < r + _bh; rr++) for (let cc = c; cc < c + _bw; cc++) if (grid[rr]?.[cc]) grid[rr][cc] = createEmptyTile();
+    if (t.isWorldBoss) {
+      if (!state.worldBossCleared) state.worldBossCleared = {};
+      state.worldBossCleared[t.worldBossFloorIdx] = true;
+      showToast(`👑 已擊敗 ${t.worldBossDepth}m 世界級 BOSS！解鎖下一階層！`);
+      setTicker(`👑 世界級 BOSS「${t.name}」已被擊敗！現在可推進至下一個階層。`);
+    }
+  }
   else grid[r][c] = createEmptyTile();
   if (isBoss) resetBossLeapState();
   const baseEq = isBoss ? 0.325
@@ -4897,35 +5211,53 @@ function handleEnemyKilled(r, c, t) {
   const eqRate = baseEq * ITEM_DROP_RATE_MULT * (dt ? dt.eqMult : 1.0);
   const srcKind = isBoss ? "boss" : isMini ? "miniboss" : t.tier === "elite" ? (inDungeon ? "elite_dungeon" : "elite") : t.tier === "rare" ? (inDungeon ? "rare_dungeon" : "rare") : (inDungeon ? "dungeon" : "normal");
 
-  const rMult = dt ? dt.relicMult : 1.0;
+  const isWorldBoss = !!t.isWorldBoss;
+  const worldBossRelicMult = 1.35 + currentFloorIdx * 0.15;
+  const rMult = isWorldBoss ? worldBossRelicMult : (dt ? dt.relicMult : 1.0);
   if (isBoss) {
-    // 副本 BOSS 必定掉落 2 件裝備與 3 樣道具
+    // 副本 BOSS 與階層世界 BOSS 皆必定掉落 2 件裝備與 3 樣道具（世界王額外提升遺物與高階礦石/金幣回饋）
     const bossSlots = [[r, c + 1], [r + 1, c], [r + 1, c + 1], [r, c], [r, c]];
     for (let i = 0; i < 2; i++) {
       const eq = rollEquipmentDrop("boss", currentFloorIdx);
+      if (isWorldBoss && i === 1 && (eq.rarity === "common" || eq.rarity === "uncommon")) {
+        const boostedRarity = currentFloorIdx >= 3 ? "legendary" : "epic";
+        const boostedEq = createEquipmentItem(slotToType(eq.slot), Math.max(eq.level, state.level + 1), boostedRarity);
+        eq.rarity = boostedEq.rarity;
+        eq.name = boostedEq.name;
+        eq.atk = boostedEq.atk;
+        eq.def = boostedEq.def;
+        eq.hp = boostedEq.hp;
+        eq.aspd = boostedEq.aspd;
+      }
       const lt = createLootTile("equip", { equip: eq });
       const [br, bc] = bossSlots[i];
       const placed = placeLootOrFallbackToBag(br, bc, lt);
       if (eq.rarity === "ancient") {
         if (placed) queueHolyDropFx(lt, br, bc); else AudioEngine.playHolyDrop();
-        setTicker(`✨ 聖光降臨！BOSS 掉落遠古裝備「${eq.name}」！`);
+        setTicker(`✨ 聖光降臨！${isWorldBoss ? "世界級 BOSS" : "BOSS"} 掉落遠古裝備「${eq.name}」！`);
       }
     }
     const bossItems = [];
-    if (Math.random() < BOSS_RELIC_DROP_RATE * rMult) {
+    const relicChance = Math.min(0.95, BOSS_RELIC_DROP_RATE * rMult * (isWorldBoss ? 1.45 : 1.0));
+    if (Math.random() < relicChance) {
       bossItems.push(createLootTile("relic", { relic: createAncientRelic(currentFloorIdx) }));
+    }
+    if (isWorldBoss) {
+      const bonusGold = Math.round((160 + currentFloorIdx * 120) * (0.9 + Math.random() * 0.3));
+      state.gold += bonusGold;
+      spawnFloatText(r, c, `世界王加碼 +${bonusGold}金`, "crit", 0, -24);
     }
     const pid = currentFloorIdx >= 3 ? "large" : currentFloorIdx >= 1 ? "med" : "small";
     while (bossItems.length < 3) {
       const roll = Math.random();
-      if (roll < 0.45) {
-        const oreId = rollOreForFloor(currentFloorIdx, true, 2);
-        const qty = 2 + Math.floor(Math.random() * 3);
+      if (roll < (isWorldBoss ? 0.65 : 0.45)) {
+        const oreId = rollOreForFloor(currentFloorIdx, true, isWorldBoss ? 3 : 2);
+        const qty = (isWorldBoss ? 4 : 2) + Math.floor(Math.random() * 3);
         bossItems.push(createLootTile("ore", { oreId, qty }));
-      } else if (roll < 0.78) {
-        bossItems.push(createLootTile("potion", { potionId: pid, qty: 1 }));
+      } else if (roll < 0.84) {
+        bossItems.push(createLootTile("potion", { potionId: pid, qty: isWorldBoss ? 2 : 1 }));
       } else {
-        bossItems.push(createLootTile("herb", { herbId: pid, qty: 1 }));
+        bossItems.push(createLootTile("herb", { herbId: pid, qty: isWorldBoss ? 2 : 1 }));
       }
     }
     for (let i = 0; i < bossItems.length; i++) {
@@ -5047,6 +5379,7 @@ function detonateDynamiteById(id) {
 }
 
 function castCycloneAt(r, c) {
+  if (playerSilenceMs > 0) { showToast(`🚫 技能封鎖中（剩 ${(playerSilenceMs/1000).toFixed(1)}s）`); return false; }
   if (!hasSkill('cyclone')) return false;
   const curRage = getNormalizedRage();
   if (curRage < CYCLONE_RAGE_COST) { showToast(`怒氣不足（旋風斬需 ${CYCLONE_RAGE_COST}）`); return false; }
@@ -5067,6 +5400,7 @@ function castCycloneAt(r, c) {
 }
 
 function castIchimonjiAtRow(row) {
+  if (playerSilenceMs > 0) { showToast(`🚫 技能封鎖中（剩 ${(playerSilenceMs/1000).toFixed(1)}s）`); return false; }
   if (!hasSkill('ichimonji')) return false;
   const curRage = getNormalizedRage();
   if (curRage < ICHIMONJI_RAGE_COST) { showToast(`怒氣不足（一文字斬需 ${ICHIMONJI_RAGE_COST}）`); return false; }
@@ -5113,6 +5447,7 @@ function triggerParryBlockFx() {
 }
 
 function castParry() {
+  if (playerSilenceMs > 0) { showToast(`🚫 技能封鎖中（剩 ${(playerSilenceMs/1000).toFixed(1)}s）`); return false; }
   if (!hasSkill('parry')) return false;
   if (playerStunMs > 0) { showToast(`💫 暈眩中，無法施放招架！`); return false; }
   if (isParryActive()) return false;
@@ -5122,7 +5457,8 @@ function castParry() {
   parryEndAt = performance.now() + PARRY_DURATION_MS;
   const ov = document.getElementById("parry-shield-overlay"); if (ov) ov.classList.remove("hidden");
   const mf = document.getElementById("mine-frame"); if (mf) mf.classList.add("is-parrying");
-  updateParryUI(); updateRageAndHpAuras(); updateHUD();
+  updateParryUI();
+  if (potionCdEndAt > now) updateQuickPotionBtn(); updateRageAndHpAuras(); updateHUD();
   AudioEngine.playParryCast();
   setTicker("🛡️ 舉盾招架中（0.5s 減傷 70%＋被擊中回 10 怒氣）！");
   saveState();
@@ -5136,11 +5472,20 @@ function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", is
     : Math.max(1, Math.round(rawDmg));
   state.hp = Math.max(0, state.hp - finalDmg);
   if (parried) {
+    const reflectDmg = Math.max(1, Math.round(Math.max(1, rawDmg) * 0.50));
     addRage(PARRY_REFUND_RAGE);
     triggerParryBlockFx();
+    if (m && m.hp > 0) {
+      m.hp = Math.max(0, m.hp - reflectDmg);
+      flashEnemyTile(m);
+      spawnFloatText(r + (m.isBossAnchor ? 0.5 : 0), c + (m.isBossAnchor ? 0.5 : 0), `反彈 -${reflectDmg}`, "crit", 0, -48);
+      if (m.hp <= 0) {
+        setTimeout(() => { if (inGame && !isDead && grid[r]?.[c]?.id === m.id) { handleEnemyKilled(r, c, m); applyColumnGravity(); } }, 60);
+      }
+    }
     if (!skipVisual) triggerMonsterAttackVisual(r, c, m, finalDmg, `格擋·${label}`);
     spawnFloatText(r + (m.isBossAnchor ? 0.5 : 0), c + (m.isBossAnchor ? 0.5 : 0), `招架 +${PARRY_REFUND_RAGE}怒`, "parry", 0, -28);
-    setTicker(`🛡️ 完美招架「${m.name}」！減傷 70%（僅受 ${finalDmg} 傷害）＋${PARRY_REFUND_RAGE} 怒氣`);
+    setTicker(`🛡️ 完美招架「${m.name}」！減傷 70%（受 ${finalDmg} 傷）、反彈 ${reflectDmg} 傷＋${PARRY_REFUND_RAGE} 怒氣`);
   } else {
     addRage(baseRageGain);
     if (!skipVisual) triggerMonsterAttackVisual(r, c, m, finalDmg, label);
@@ -5155,6 +5500,176 @@ function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", is
 function startMainLoop() { if (!mainLoopTimer) { lastTickMs = performance.now(); mainLoopTimer = setInterval(gameTick, 33); } }
 function stopMainLoop() { if (mainLoopTimer) { clearInterval(mainLoopTimer); mainLoopTimer = null; } }
 
+
+function hasGoblinThiefOnGrid() {
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r]?.[c]?.isThief) return true;
+  return false;
+}
+function createGoblinThiefTile(floorIdx) {
+  const mLv = rollMonsterLevel(floorIdx);
+  const maxHp = Math.max(40, Math.round((48 + mLv * 14) * MONSTER_STRENGTH_MULT));
+  return {
+    type: "monster", id: nextUid(), monsterId: "thief", name: "地精盜賊", lv: mLv,
+    tier: "rare", isMiniBoss: false, isBoss: false, isThief: true,
+    hp: maxHp, maxHp, atk: Math.max(1, Math.round(4 + mLv * 1.2)),
+    atkCd: 3.2, atkTimer: 3.2, moveTimer: 1.15,
+    exp: Math.round(40 + mLv * 10), gold: Math.round(60 + mLv * 18),
+    merging: false, hasFlameCharge: false, atkCount: 0, stolenCount: 0,
+  };
+}
+function spawnThiefTrailFx(path) {
+  const fx = document.getElementById("fx-layer");
+  if (!fx || !path || path.length < 2) return;
+  const w = cellSize * COLS + cellGap * (COLS - 1);
+  const h = cellSize * ROWS + cellGap * (ROWS - 1);
+  const pts = path.map(([pr, pc]) => {
+    const rc = getCellRect(pr, pc);
+    return [rc.x + rc.w / 2, rc.y + rc.h / 2];
+  });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.setAttribute("class", "thief-trail-line");
+  const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+  pl.setAttribute("points", pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" "));
+  pl.setAttribute("fill", "none");
+  pl.setAttribute("stroke", "#fde047");
+  pl.setAttribute("stroke-width", "5");
+  pl.setAttribute("stroke-dasharray", "8 6");
+  pl.setAttribute("stroke-linecap", "round");
+  pl.setAttribute("stroke-linejoin", "round");
+  svg.appendChild(pl);
+  fx.appendChild(svg);
+  setTimeout(() => svg.remove(), 880);
+
+  pts.forEach(([px, py], i) => {
+    const dot = document.createElement("div");
+    dot.className = "thief-trail-dot";
+    const sz = i === pts.length - 1 ? 18 : 12;
+    dot.style.cssText = `left:${px}px;top:${py}px;width:${sz}px;height:${sz}px;animation-delay:${i * 55}ms;`;
+    fx.appendChild(dot);
+    setTimeout(() => dot.remove(), 950 + i * 55);
+  });
+}
+
+function spawnThiefStealFx(r, c, label) {
+  const fx = document.getElementById("fx-layer");
+  if (!fx) return;
+  const rc = getCellRect(r, c);
+  const cx = rc.x + rc.w / 2, cy = rc.y + rc.h / 2;
+  const ring = document.createElement("div");
+  ring.className = "thief-steal-ring";
+  ring.style.cssText = `left:${cx}px;top:${cy}px;width:${cellSize}px;height:${cellSize}px;`;
+  fx.appendChild(ring);
+  setTimeout(() => ring.remove(), 750);
+
+  const colors = ["#fde047", "#fb923c", "#ef4444", "#ffffff"];
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
+    const dist = 28 + Math.random() * 44;
+    const sp = document.createElement("div");
+    sp.className = "fx-chip";
+    sp.style.cssText = `left:${cx}px;top:${cy}px;width:5px;height:5px;border-radius:50%;background:${colors[i % colors.length]};box-shadow:0 0 8px ${colors[i % colors.length]};`;
+    sp.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(1) + "px");
+    sp.style.setProperty("--dy", (Math.sin(ang) * dist).toFixed(1) + "px");
+    fx.appendChild(sp);
+    setTimeout(() => sp.remove(), 580);
+  }
+
+  const el = document.createElement("div");
+  el.className = "float-txt steal";
+  el.textContent = label;
+  el.style.left = Math.max(46, Math.min(cellSize * COLS + cellGap * (COLS - 1) - 46, cx)) + "px";
+  el.style.top = Math.max(18, rc.y + rc.h * 0.35) + "px";
+  fx.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+function getThiefLootLabel(nt) {
+  if (!nt || nt.type !== "loot") return "道具";
+  if (nt.lootKind === "ore") return ORES[nt.oreId]?.name || "礦石";
+  if (nt.lootKind === "potion") return POTIONS[nt.potionId]?.name || "藥水";
+  if (nt.lootKind === "herb") return HERBS[nt.herbId]?.name || "藥草";
+  if (nt.lootKind === "equip") return nt.equip?.name || "裝備";
+  return "道具";
+}
+
+function findThiefPath(sr, sc, maxSteps = 4) {
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  const key = (r, c) => r + "_" + c;
+  const visited = new Set([key(sr, sc)]);
+  const queue = [{ r: sr, c: sc, path: [[sr, sc]] }];
+  let bestLoot = null;
+  const allReachable = [];
+
+  while (queue.length) {
+    const cur = queue.shift();
+    const depth = cur.path.length - 1;
+    if (depth >= 1) {
+      allReachable.push(cur);
+      const t = grid[cur.r]?.[cur.c];
+      if (t && t.type === "loot" && t.lootKind !== "key" && t.lootKind !== "relic") {
+        if (!bestLoot || depth < bestLoot.path.length - 1) {
+          bestLoot = cur;
+        }
+      }
+    }
+    if (depth >= maxSteps) continue;
+    // Shuffle dirs slightly for natural movement
+    const sDirs = dirs.slice().sort(() => Math.random() - 0.5);
+    for (const [dr, dc] of sDirs) {
+      const nr = cur.r + dr, nc = cur.c + dc;
+      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+      const k = key(nr, nc);
+      if (visited.has(k)) continue;
+      const nt = grid[nr]?.[nc];
+      const passable = !nt || nt.type === "empty" || (nt.type === "loot" && nt.lootKind !== "key" && nt.lootKind !== "relic");
+      if (!passable) continue;
+      visited.add(k);
+      queue.push({ r: nr, c: nc, path: cur.path.concat([[nr, nc]]) });
+    }
+  }
+
+  if (bestLoot) return bestLoot.path;
+  if (!allReachable.length) return null;
+  // Prefer moving further (up to 4 tiles) when wandering
+  const farthest = allReachable.filter(x => x.path.length - 1 >= Math.min(2, maxSteps));
+  const pool = farthest.length ? farthest : allReachable;
+  return pool[Math.floor(Math.random() * pool.length)].path;
+}
+
+function stepGoblinThief(r, c, m, dt) {
+  m.moveTimer = (m.moveTimer ?? 1.25) - dt;
+  if (m.moveTimer > 0) return false;
+  m.moveTimer = 2.1 + Math.random() * 0.5;
+
+  const path = findThiefPath(r, c, 4);
+  if (!path || path.length < 2) return false;
+
+  const [tr, tc] = path[path.length - 1];
+  const destTile = grid[tr]?.[tc];
+  const stole = !!(destTile && destTile.type === "loot" && destTile.lootKind !== "key" && destTile.lootKind !== "relic");
+  const stolenName = stole ? getThiefLootLabel(destTile) : "";
+
+  grid[r][c] = createEmptyTile();
+  grid[tr][tc] = m;
+
+  if (autoTarget && autoTarget.id === m.id) {
+    autoTarget = null;
+    setTicker("💨 地精盜賊移動了！已解除自動攻擊，請重新點擊目標。");
+  }
+
+  renderMineGrid(true);
+  spawnThiefTrailFx(path);
+
+  if (stole) {
+    m.stolenCount = (m.stolenCount || 0) + 1;
+    AudioEngine.playSnatch();
+    spawnThiefStealFx(tr, tc, `偷走「${stolenName}」!`);
+    setTicker(`💨 地精盜賊沿軌跡偷走了「${stolenName}」！（已偷 ${m.stolenCount} 件）`);
+  }
+  return true;
+}
+
 function gameTick() {
   const now = performance.now();
   const dt = Math.min(0.15, Math.max(0, (now - lastTickMs) / 1000)); lastTickMs = now;
@@ -5166,6 +5681,32 @@ function gameTick() {
     if (playerStunMs <= 0) {
       clearPlayerStun();
       setTicker("💫 暈眩狀態已解除，恢復行動！");
+    }
+  }
+  if (playerSilenceMs > 0) playerSilenceMs = Math.max(0, playerSilenceMs - dt * 1000);
+  if (playerSlowMs > 0) playerSlowMs = Math.max(0, playerSlowMs - dt * 1000);
+  if (playerBurnMs > 0) {
+    playerBurnMs = Math.max(0, playerBurnMs - dt * 1000);
+    playerBurnTick += dt;
+    if (playerBurnTick >= 1.0) {
+      playerBurnTick = 0;
+      const bDmg = Math.max(2, Math.round(state.maxHp * 0.03));
+      state.hp = Math.max(0, state.hp - bDmg);
+      updateHUD(); updateRageAndHpAuras();
+      showToast(`🔥 燃燒持續扣血 -${bDmg}`);
+      if (state.hp <= 0) { triggerPlayerDeath(); return; }
+    }
+  }
+  if (playerPoisonMs > 0) {
+    playerPoisonMs = Math.max(0, playerPoisonMs - dt * 1000);
+    playerPoisonTick += dt;
+    if (playerPoisonTick >= 1.0) {
+      playerPoisonTick = 0;
+      const pDmg = Math.max(2, Math.round(state.maxHp * 0.035));
+      state.hp = Math.max(0, state.hp - pDmg);
+      updateHUD(); updateRageAndHpAuras();
+      showToast(`☠️ 中毒持續扣血 -${pDmg}`);
+      if (state.hp <= 0) { triggerPlayerDeath(); return; }
     }
   }
 
@@ -5190,6 +5731,7 @@ function gameTick() {
   if (mergeLock || chargeLock || bossLeapLock) return;
   for (const e of listActiveEnemies()) {
     const m = e.tile; if (m.merging) continue;
+    if (m.isThief && stepGoblinThief(e.row, e.col, m, dt)) return;
     m.atkTimer -= dt;
     const bar = document.getElementById("atkbar-" + m.id);
     if (bar) bar.style.width = Math.max(0, Math.min(100, (1 - m.atkTimer / m.atkCd) * 100)) + "%";
@@ -5229,8 +5771,30 @@ function gameTick() {
         else setTicker(`⚡ ${m.name} 釋放「雷霆滅世息」造成 ${res.finalDmg} 點巨額傷害！`); renderBossOverlay();
       } else if (m.hasFlameCharge && isSkillHit) { executeFlameCharge(e.row, e.col, m, stats); return; }
       else {
-        const res = applyIncomingDamage(m.atk - stats.def, 6, e.row, e.col, m, "受傷");
-        if (!res.parried) AudioEngine.playHurt();
+        const baseM = MONSTERS[m.monsterId];
+        const arch = baseM ? baseM.archetype : null;
+        if (arch === "mage") {
+          const res = applyIncomingDamage(m.atk * 1.45 - stats.def, 8, e.row, e.col, m, "奧術重擊", true);
+          if (!res.parried) AudioEngine.playBossThunder();
+        } else if (arch === "flameMage") {
+          const res = applyIncomingDamage(m.atk * 1.05 - stats.def, 7, e.row, e.col, m, "烈焰術", true);
+          playerBurnMs = Math.max(playerBurnMs, 4000);
+          setTicker(`🔥 ${m.name} 施放「烈焰術」，你陷入 4 秒燃燒！`);
+          if (!res.parried) AudioEngine.playFlameCharge();
+        } else if (arch === "curser") {
+          const res = applyIncomingDamage(m.atk - stats.def, 6, e.row, e.col, m, "封魔詛咒", true);
+          playerSilenceMs = Math.max(playerSilenceMs, 3000); autoTarget = null;
+          setTicker(`🚫 ${m.name} 施放「封魔詛咒」，3 秒內無法使用技能！`);
+          if (!res.parried) AudioEngine.playHurt();
+        } else if (arch === "slower") {
+          const res = applyIncomingDamage(m.atk - stats.def, 6, e.row, e.col, m, "遲緩術", true);
+          playerSlowMs = Math.max(playerSlowMs, 4000);
+          setTicker(`❄️ ${m.name} 施放「遲緩術」，4 秒內攻擊速度大幅減緩！`);
+          if (!res.parried) AudioEngine.playHurt();
+        } else {
+          const res = applyIncomingDamage(m.atk - stats.def, 6, e.row, e.col, m, "受傷");
+          if (!res.parried) AudioEngine.playHurt();
+        }
       }
       updateHUD(); updateRageAndHpAuras();
       if (state.hp <= 0) { triggerPlayerDeath(); return; }
@@ -5466,20 +6030,18 @@ function handlePortalTap(r, c, t) {
   if (t.kind === "enter") {
     const tier = t.tier || "normal", dt = DUNGEON_TIERS[tier] || DUNGEON_TIERS.normal;
     const pLv = t.lv || (FLOOR_THEMES[currentFloorIdx].monsterLv[0] + dt.lvAdd);
-    showModal(`🌀 深淵裂隙【${dt.name}】Lv.${pLv}`,
-      `<div style="font-size:13px;line-height:1.65;color:#f3e4d0;">
-        • <b>副本難度</b>：<span style="color:#fde047;">${dt.name}（怪物／掉落等級 Lv.${pLv}）</span><br/>
-        • 本副本為<b>靜止 40 格</b>（不掉落、不補新格），開局怪 ≤ 3 隻。<br/>
-        • 第 1～2 層礦脈內必藏 1 座樓梯；每層最多隨機出現 <b>1 個華麗寶箱</b>＋1 把鑰匙！<br/>
-        • 第 3 層鎮守 2×2 雷霆深淵魔龍 BOSS。
+    showModal(`🌀 深淵裂隙`,
+      `<div style="font-size:14px;line-height:1.8;color:#f3e4d0;text-align:center;padding:8px 0;">
+        <div><b>副本難度：</b><span style="color:#fde047;">${dt.name}</span></div>
+        <div><b>副本等級：</b><span style="color:#7dd3fc;">Lv.${pLv}</span></div>
       </div>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px;">
         <button class="btn-danger" onclick="closeDungeonPortal(${r},${c},'${t.id}')">關閉</button>
         <button class="btn-primary" onclick="enterDungeon('${tier}',${pLv})">進入</button>
       </div>`);
   } else if (t.kind === "stairs") {
-    const nextF = Math.min(3, dungeonFloor + 1);
-    showModal("🪜 往下一層", `<div style="font-size:13px;line-height:1.65;color:#f3e4d0;">確定要前往副本第 <b>${nextF}/3 層</b>嗎？<br/><span style="color:#fcd34d;font-size:11.5px;">（本層未開啟的寶箱與未拾取的掉落物將不會保留）</span></div>
+    const nextF = Math.min(getDungeonMaxFloors(dungeonTier), dungeonFloor + 1);
+    showModal("🪜 往下一層", `<div style="font-size:13px;line-height:1.65;color:#f3e4d0;">確定要前往副本第 <b>${nextF}/${getDungeonMaxFloors(dungeonTier)} 層</b>嗎？<br/><span style="color:#fcd34d;font-size:11.5px;">（本層未開啟的寶箱與未拾取的掉落物將不會保留）</span></div>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
         <button class="btn-secondary" onclick="closeModal()">取消</button>
         <button class="btn-primary" onclick="confirmDescendDungeonFloor()">確認前往</button>
@@ -5492,9 +6054,9 @@ function handlePortalTap(r, c, t) {
 function confirmDescendDungeonFloor() {
   closeModal(true);
   commitPendingChestRewardIfAny();
-  dungeonFloor = Math.min(3, dungeonFloor + 1);
+  dungeonFloor = Math.min(getDungeonMaxFloors(dungeonTier), dungeonFloor + 1);
   generateMineGrid();
-  showFloorBanner(`【${DUNGEON_TIERS[dungeonTier].name}】第 ${dungeonFloor}/3 層`, dungeonFloor === 3 ? "雷霆深淵魔龍登場！" : "靜止 40 格・挖出樓梯前進");
+  showFloorBanner(`【${DUNGEON_TIERS[dungeonTier].name}】第 ${dungeonFloor}/${getDungeonMaxFloors(dungeonTier)} 層`, dungeonFloor === 3 ? "雷霆深淵魔龍登場！" : "靜止 40 格・挖出樓梯前進");
   updateHUD(); syncCombatBgm();
 }
 
@@ -5510,7 +6072,7 @@ function runScreenTransition(mode, title, sub, durationMs, onMidpoint, onDone) {
   ov.className = "mode-" + mode + " active";
   if (mode === "village") {
     ov.innerHTML = `
-      <div class="trans-cart-track"><div class="trans-cart-mover">🛒⛏️</div></div>
+      <div class="trans-cart-track"><div class="trans-cart-mover"><div class="trans-goblin-hop"><svg viewBox="0 0 48 48" width="32" height="32"><polygon points="24,4 36,16 32,38 16,38 12,16" fill="#38bdf8" stroke="#0c4a6e" stroke-width="2.5"/><polygon points="24,8 31,17 24,28 17,17" fill="#bae6fd" opacity="0.8"/><circle cx="19" cy="24" r="2.8" fill="#0f172a"/><circle cx="29" cy="24" r="2.8" fill="#0f172a"/><circle cx="19" cy="23" r="1" fill="#fff"/><circle cx="29" cy="23" r="1" fill="#fff"/><path d="M18 38 L16 44 M30 38 L32 44" stroke="#0c4a6e" stroke-width="3" stroke-linecap="round"/></svg></div><img class="trans-hero-walk" src="${UI_ICONS.heroWalk}" alt="主角" /></div></div>
       <div class="trans-title">${title}</div>
       <div class="trans-sub">${sub}</div>
       <div class="trans-progress-track"><div class="trans-progress-fill" id="trans-prog-fill"></div></div>`;
@@ -5552,7 +6114,7 @@ function enterDungeon(tier = "normal", lv = null, forceChest = false) {
     document.getElementById("game-screen").classList.remove("hidden");
     document.getElementById("leave-dungeon-btn").classList.remove("hidden");
     syncMineGridSize(); generateMineGrid(forceChest);
-    showFloorBanner(`【${dt.name} Lv.${dungeonLevel}】1/3層`, dungeonHasChest ? "靜止40格・本層有華麗寶箱！" : "靜止40格・尋找樓梯");
+    showFloorBanner(`【${dt.name} Lv.${dungeonLevel}】1/${getDungeonMaxFloors(tier)}層`, dungeonHasChest ? "靜止40格・本層有華麗寶箱！" : "靜止40格・尋找樓梯");
     startMainLoop(); updateHUD(); syncCombatBgm();
   });
 }
@@ -5579,7 +6141,7 @@ function enterFloor(floorIdx) {
   AudioEngine.playPushUp();
   runScreenTransition("mine", `前往 ${th.bannerTitle}`, "正在下降至礦區岩層…", 820, () => {
     isDead = false; inGame = true; inDungeon = false; currentFloorIdx = floorIdx;
-    currentDepth = FLOOR_THEMES[floorIdx].startDepth + (floorIdx < FLOOR_THEMES.length - 1 ? Math.min(99, state.floorProgress[floorIdx] || 0) : 0);
+    currentDepth = FLOOR_THEMES[floorIdx].startDepth;
     document.getElementById("lobby-screen").classList.add("hidden");
     document.getElementById("game-screen").classList.remove("hidden");
     document.getElementById("leave-dungeon-btn").classList.add("hidden");
@@ -5658,15 +6220,24 @@ function updateQuickPotionBtn() {
   const pid = getBestQuickPotionId();
   btn.classList.toggle("empty", total <= 0);
   btn.classList.toggle("low-hp", total > 0 && state.hp / state.maxHp < 0.35);
-  btn.innerHTML = !pid
+  const cdRem = Math.max(0, potionCdEndAt - performance.now());
+  const cdPct = Math.min(100, (cdRem / POTION_CD_MS) * 100);
+  const cdOverlay = cdRem > 0 ? `<div style="position:absolute;inset:0;border-radius:999px;background:rgba(12,10,16,0.68);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#fef08a;pointer-events:none;box-shadow:inset 0 0 12px rgba(250,204,21,0.55);">${(cdRem/1000).toFixed(1)}s</div>` : "";
+  btn.innerHTML = (!pid
     ? `${renderPotionSVG("small", 26)}<div class="qp-meta"><span class="qp-sub">0/${POTION_MAX_CARRY}</span></div><span class="qp-cnt">0</span>`
-    : `${renderPotionSVG(pid, 26)}<div class="qp-meta"><span class="qp-sub">+40% HP</span></div><span class="qp-cnt">${total}/${POTION_MAX_CARRY}</span>`;
+    : `${renderPotionSVG(pid, 26)}<div class="qp-meta"><span class="qp-sub">+40% HP</span></div><span class="qp-cnt">${total}/${POTION_MAX_CARRY}</span>`) + cdOverlay;
 }
 function useQuickPotion() {
   AudioEngine.ensure(); if (!inGame || isDead) return;
+  const now = performance.now();
+  if (now < potionCdEndAt) {
+    showToast(`⏳ 藥水冷卻中（${((potionCdEndAt - now) / 1000).toFixed(1)}s）`);
+    return;
+  }
   if (playerStunMs > 0) { showToast(`💫 暈眩中，剩餘 ${(playerStunMs / 1000).toFixed(1)}s 無法使用藥水！`); return; }
   const pid = getBestQuickPotionId(); if (!pid) { showToast("沒有可用的生命藥水！"); return; }
   if (state.hp >= state.maxHp) { showToast("生命值已滿，不需要使用藥水。"); return; }
+  potionCdEndAt = now + POTION_CD_MS;
   const p = POTIONS[pid]; state.potions[pid]--;
   const prev = state.hp; state.hp = Math.min(state.maxHp, state.hp + getPotionHealAmount());
   AudioEngine.playHeal();
@@ -5688,7 +6259,7 @@ function updateHUD() {
 
   const th = FLOOR_THEMES[currentFloorIdx];
   document.getElementById("hud-floor-name").textContent = inDungeon
-    ? `【${DUNGEON_TIERS[dungeonTier].name}】Lv.${dungeonLevel}・${dungeonFloor}/3層`
+    ? `【${DUNGEON_TIERS[dungeonTier].name}】Lv.${dungeonLevel}・${dungeonFloor}/${getDungeonMaxFloors(dungeonTier)}層`
     : `${currentDepth}m ${th.name}`;
   document.getElementById("hud-gold").textContent = state.gold;
   document.getElementById("hud-cd").textContent = `CD ${st.cd.toFixed(2)}s`;
@@ -5755,7 +6326,7 @@ function buildEquipCompareSubcard(newEq, curEq, slotLabel) {
   const pDiff = calcEquipPower(newEq) - calcEquipPower(curEq);
   const pCls = pDiff > 0 ? "up" : pDiff < 0 ? "down" : "same";
   const pText = pDiff > 0 ? `戰力 +${pDiff} ▲` : pDiff < 0 ? `戰力 ${pDiff} ▼` : "戰力持平";
-  const curTitleHtml = curEq ? `<span class="eq-cmp-cur-name r-${curEq.rarity}">目前${slotLabel}：${curEq.name} (Lv.${curEq.level})</span>` : `<span class="eq-cmp-cur-name" style="color:#94a3b8;">目前${slotLabel}：未裝備（空槽）</span>`;
+  const curTitleHtml = curEq ? `<span class="eq-cmp-cur-name r-${curEq.rarity}">目前${slotLabel}：${curEq.name}</span>` : `<span class="eq-cmp-cur-name" style="color:#94a3b8;">目前${slotLabel}：未裝備（空槽）</span>`;
   return `<div class="eq-cmp-subcard"><div class="eq-cmp-head">${curTitleHtml}<span class="eq-cmp-score ${pCls}">${pText}</span></div>${curEq ? `<div class="eq-cmp-cur-stats">穿戴中數值：${formatEquipStats(curEq)}</div>` : ""}<div class="eq-cmp-chips">${chips.length ? chips.join("") : `<span class="cmp-chip same">無屬性差異</span>`}</div></div>`;
 }
 function renderEquipCompareHTML(newEq, specificWearSlot = null) {
@@ -5799,7 +6370,7 @@ function renderBagSlotEntries(filterTab = "all") {
 function renderSlotButtonHTML(entry, isSelected, onClickExpr) {
   if (entry.kind === "equip") {
     const eq = entry.equip;
-    return `<button type="button" class="inv-slot r-border-${eq.rarity} ${isSelected ? "is-selected" : ""}" onclick="${onClickExpr}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}<span class="inv-lv">L${eq.level}</span>${eq.isNew ? `<span class="inv-new-badge">NEW</span>` : ""}</button>`;
+    return `<button type="button" class="inv-slot r-border-${eq.rarity} ${isSelected ? "is-selected" : ""}" onclick="${onClickExpr}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}${eq.isNew ? `<span class="inv-new-badge">NEW</span>` : ""}</button>`;
   }
   if (entry.kind === "potion") {
     return `<button type="button" class="inv-slot r-border-${entry.potion.rarity} ${isSelected ? "is-selected" : ""}" onclick="${onClickExpr}">${renderPotionSVG(entry.potion.id, 34)}<span class="inv-qty">×${entry.qty}</span></button>`;
@@ -5848,7 +6419,7 @@ function openCharModal(tab = "equip") {
   const slotCard = (wearSlot) => {
     const eq = state.equipped[wearSlot], lbl = WEAR_SLOT_NAMES[wearSlot];
     if (!eq) return `<button class="equip-slot" onclick="selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">${SLOT_LINE_SVGS[wearSlot] || ""}<div class="s-label" style="opacity:0.65;">${lbl}</div><div class="s-lv" style="opacity:0.42;">未裝備</div></button>`;
-    return `<button class="equip-slot" onclick="selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">${renderEquipIconHTML(eq, "equip-slot-img", 42)}<div class="s-name r-${eq.rarity}">${eq.name}</div><div class="s-lv">Lv.${eq.level}</div></button>`;
+    return `<button class="equip-slot" onclick="selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">${renderEquipIconHTML(eq, "equip-slot-img", 42)}<div class="s-name r-${eq.rarity}">${eq.name}</div><div class="s-lv">${renderEquipReqLvHTML(eq, "需Lv.")}</div></button>`;
   };
   showModal("人物・裝備", `
     <div class="char-hero-row">
@@ -5876,10 +6447,10 @@ function openEquipSelectModal(wearSlot) {
   const gridHtml = cands.map(eq => renderSlotButtonHTML({ kind: "equip", equip: eq }, eq.uid === selectedEquipCandUid, `selectedEquipCandUid='${eq.uid}';openEquipSelectModal('${wearSlot}')`)).join("") + padEmptySlotsHtml(cands.length, Math.max(5, Math.ceil(cands.length / 5) * 5));
   const detailHtml = !selEq
     ? `<div class="inv-detail-empty">背包內無可裝備的「${ITEM_TYPES[reqType]}」。</div>`
-    : `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${selEq.rarity}">${selEq.name} (Lv.${selEq.level})</div><div class="inv-detail-sub">${RARITIES[selEq.rarity]?.name || ""}・${ITEM_TYPES[reqType]}・${formatEquipStats(selEq)}</div></div></div>
+    : `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${selEq.rarity}">${selEq.name}</div><div class="inv-detail-sub">${RARITIES[selEq.rarity]?.name || ""}・${ITEM_TYPES[reqType]}・${renderEquipReqLvHTML(selEq)}・${formatEquipStats(selEq)}</div></div></div>
       ${renderEquipCompareHTML(selEq, wearSlot)}
       <div class="inv-detail-actions"><button class="btn-primary" onclick="equipItem('${selEq.uid}','${wearSlot}')">穿戴此裝備</button></div>`;
-  const curBar = cur ? `<div class="inv-detail-panel" style="border-color:${RARITIES[cur.rarity]?.color || "#6b4e34"};"><div class="inv-detail-top"><div class="inv-detail-icon r-border-${cur.rarity}">${renderEquipIconHTML(cur, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${cur.rarity}">[穿戴中] ${cur.name} (Lv.${cur.level})</div><div class="inv-detail-sub">${formatEquipStats(cur)}</div></div><button class="btn-secondary" onclick="unequipSlot('${wearSlot}')">卸下</button></div></div>` : "";
+  const curBar = cur ? `<div class="inv-detail-panel" style="border-color:${RARITIES[cur.rarity]?.color || "#6b4e34"};"><div class="inv-detail-top"><div class="inv-detail-icon r-border-${cur.rarity}">${renderEquipIconHTML(cur, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${cur.rarity}">[穿戴中] ${cur.name}</div><div class="inv-detail-sub">${renderEquipReqLvHTML(cur)}・${formatEquipStats(cur)}</div></div><button class="btn-secondary" onclick="unequipSlot('${wearSlot}')">卸下</button></div></div>` : "";
   showModal(`更換裝備・${ITEM_TYPES[reqType]}`, `
     <div style="display:flex;justify-content:space-between;align-items:center;"><button class="btn-secondary" style="padding:5px 11px;" onclick="openCharModal('equip')">← 返回</button><span style="font-size:11.5px;color:#d8c4b0;">欄位：<b>${WEAR_SLOT_NAMES[wearSlot]}${reqType === "ring" ? "（不分左右）" : ""}</b></span></div>
     ${curBar}
@@ -5889,6 +6460,12 @@ function openEquipSelectModal(wearSlot) {
 }
 function equipItem(uid, wearSlot, silentReturn = false) {
   const idx = state.bagEquip.findIndex(x => x.uid === uid); if (idx < 0) return;
+  const peekItem = state.bagEquip[idx];
+  const reqLv = getEquipTierReqLv(peekItem);
+  if (state.level < reqLv) {
+    showToast(`⚠️ 需角色達 Lv.${reqLv} 才能穿戴此階裝備（目前 Lv.${state.level}）`);
+    return;
+  }
   const item = state.bagEquip.splice(idx, 1)[0];
   delete item.isNew;
   let targetSlot = wearSlot;
@@ -5901,6 +6478,7 @@ function equipItem(uid, wearSlot, silentReturn = false) {
   const prevHp = state.hp, st = getHeroStats(); state.maxHp = st.maxHp;
   if (!inGame) { state.hp = state.maxHp; renderLobby(); }
   else { state.hp = Math.min(state.maxHp, state.hp); updateHUD(); updateRageAndHpAuras(); }
+  AudioEngine.playEquip();
   saveState();
   showToast(!inGame && state.hp > prevHp ? `已穿戴「${item.name}」（生命已補滿）` : `已穿戴「${item.name}」`);
   if (!silentReturn) openCharModal("equip");
@@ -5960,7 +6538,7 @@ function openBagModal(tab = "all") {
       const sellActionHtml = inGame
         ? ""
         : `<button class="btn-secondary" onclick="sellEquip('${eq.uid}',false,'${tab}')">出售</button>`;
-      detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name} (Lv.${eq.level})</div><div class="inv-detail-sub">${RARITIES[eq.rarity]?.name || ""}・${ITEM_TYPES[slotToType(eq.slot)]}・${formatEquipStats(eq)}</div>${inGame ? "" : `<div class="inv-detail-sub" style="color:#fde047;">出售價格：💰 ${calcEquipSellPrice(eq)}</div>`}</div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipBtns}${sellActionHtml}</div>`;
+      detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name}</div><div class="inv-detail-sub">${RARITIES[eq.rarity]?.name || ""}・${ITEM_TYPES[slotToType(eq.slot)]}・${renderEquipReqLvHTML(eq)}・${formatEquipStats(eq)}</div>${inGame ? "" : `<div class="inv-detail-sub" style="color:#fde047;">出售價格：💰 ${calcEquipSellPrice(eq)}</div>`}</div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipBtns}${sellActionHtml}</div>`;
     } else if (sel.kind === "potion") {
       const p = sel.potion;
       detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${p.rarity}">${renderPotionSVG(p.id, 36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${p.rarity}">${p.name} ×${sel.qty}</div><div class="inv-detail-sub">立即恢復 40% 生命（${getPotionHealAmount()} HP・上限 ${POTION_MAX_CARRY} 瓶）</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="usePotionFromBag('${p.id}','${tab}')">使用 1 瓶</button></div>`;
@@ -5981,7 +6559,13 @@ function openBagModal(tab = "all") {
   showModal("人物背包", `<div class="inv-cap-bar ${used >= BAG_MAX_SLOTS ? "is-full" : ""}"><span>🎒 背包容量</span><span><b>${used} / ${BAG_MAX_SLOTS}</b> 格（原礦/礦錠存鍛造台）</span></div>${filterRow}<div class="inv-grid">${gridHtml}</div><div class="inv-detail-panel">${detailHtml}</div>`, tabsHtml);
 }
 function usePotionFromBag(pid, returnTab = "items") {
+  const now = performance.now();
+  if (now < potionCdEndAt) {
+    showToast(`⏳ 藥水冷卻中（${((potionCdEndAt - now) / 1000).toFixed(1)}s）`);
+    return;
+  }
   if ((state.potions[pid] || 0) <= 0) return;
+  potionCdEndAt = now + POTION_CD_MS;
   state.potions[pid]--; state.hp = Math.min(state.maxHp, state.hp + getPotionHealAmount());
   AudioEngine.playHeal(); saveState(); updateHUD(); updateRageAndHpAuras(); openBagModal(returnTab);
 }
@@ -5997,7 +6581,17 @@ function useSkillScroll(skillKey, returnTab = "scrolls") {
   showToast(`✨ 已解鎖技能「${sc.name.replace("技能卷：","")}」！`);
   openBagModal(returnTab);
 }
-function quickEquipFromBag(uid, returnTab = "equip", wearSlot = null) { equipItem(uid, wearSlot, true); selectedBagKey = null; openBagModal(returnTab); }
+function quickEquipFromBag(uid, returnTab = "equip", wearSlot = null) {
+  const eq = state.bagEquip.find(x => x.uid === uid);
+  const reqLv = eq ? getEquipTierReqLv(eq) : 1;
+  if (eq && state.level < reqLv) {
+    showToast(`⚠️ 需角色達 Lv.${reqLv} 才能穿戴此階裝備（目前 Lv.${state.level}）`);
+    return;
+  }
+  equipItem(uid, wearSlot, true);
+  selectedBagKey = null;
+  openBagModal(returnTab);
+}
 function sellEquip(uid, fromMerchant = false, returnTab = "equip") {
   if (inGame && !fromMerchant) { showToast("採礦中無法出售物品，請返回村莊！"); return; }
   const idx = state.bagEquip.findIndex(x => x.uid === uid); if (idx < 0) return;
@@ -6027,7 +6621,7 @@ function openWarehouseModal() {
   let detailHtml = `<div class="inv-detail-empty">點選倉庫或背包格子進行存取</div>`;
   if (sel) {
     const toWh = sel.src === "bag", dirTxt = toWh ? "存入倉庫" : "領取至背包";
-    if (sel.kind === "equip") detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${sel.equip.rarity}">${renderEquipIconHTML(sel.equip, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${sel.equip.rarity}">${sel.equip.name} (Lv.${sel.equip.level})</div><div class="inv-detail-sub">${toWh ? "位於背包" : "位於倉庫"}・${formatEquipStats(sel.equip)}</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="transferWarehouseItem('${sel.src}','equip','${sel.equip.uid}',1)">${dirTxt}</button></div>`;
+    if (sel.kind === "equip") detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${sel.equip.rarity}">${renderEquipIconHTML(sel.equip, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${sel.equip.rarity}">${sel.equip.name}</div><div class="inv-detail-sub">${toWh ? "位於背包" : "位於倉庫"}・${formatEquipStats(sel.equip)}</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="transferWarehouseItem('${sel.src}','equip','${sel.equip.uid}',1)">${dirTxt}</button></div>`;
     else if (sel.kind === "relic") detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-ancient">${renderRelicSVG(34)}</div><div class="inv-detail-info"><div class="inv-detail-title r-ancient">${sel.relic.name} (Lv.${sel.relic.itemLevel})</div><div class="inv-detail-sub">${toWh ? "位於背包" : "位於倉庫"}・古代遺物</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="transferWarehouseItem('${sel.src}','relic','${sel.relic.uid}',1)">${dirTxt}</button></div>`;
     else if (sel.kind === "potion") detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${sel.potion.rarity}">${renderPotionSVG(sel.potion.id, 34)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${sel.potion.rarity}">${sel.potion.name} ×${sel.qty}</div><div class="inv-detail-sub">${toWh ? "位於背包" : "位於倉庫"}・恢復 40% 生命（${getPotionHealAmount()} HP）</div></div></div><div class="inv-detail-actions"><button class="btn-secondary" onclick="transferWarehouseItem('${sel.src}','potion','${sel.potion.id}',1)">${dirTxt}×1</button><button class="btn-primary" onclick="transferWarehouseItem('${sel.src}','potion','${sel.potion.id}',${sel.qty})">全部${toWh ? "存入" : "領取"}</button></div>`;
   }
@@ -6126,7 +6720,7 @@ function openMerchantModal(tab = "equip") {
   if (!selectedMerchKey || !state.bagEquip.some(x => x.uid === selectedMerchKey)) selectedMerchKey = state.bagEquip[0]?.uid || null;
   const selEq = state.bagEquip.find(x => x.uid === selectedMerchKey) || null;
   const gridHtml = state.bagEquip.map(eq => renderSlotButtonHTML({ kind: "equip", equip: eq }, eq.uid === selectedMerchKey, `selectedMerchKey='${eq.uid}';openMerchantModal('equip')`)).join("") + padEmptySlotsHtml(state.bagEquip.length, BAG_MAX_SLOTS);
-  const detailHtml = !selEq ? `<div class="inv-detail-empty">背包內沒有可販賣的裝備。</div>` : `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${selEq.rarity}">${selEq.name} (Lv.${selEq.level})</div><div class="inv-detail-sub">收購價 <b style="color:#fde047;">${calcEquipSellPrice(selEq)}</b> 金幣・${formatEquipStats(selEq)}</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="sellEquip('${selEq.uid}',true)">販賣此裝備</button></div>`;
+  const detailHtml = !selEq ? `<div class="inv-detail-empty">背包內沒有可販賣的裝備。</div>` : `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${selEq.rarity}">${selEq.name}</div><div class="inv-detail-sub">收購價 <b style="color:#fde047;">${calcEquipSellPrice(selEq)}</b> 金幣・${formatEquipStats(selEq)}</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="sellEquip('${selEq.uid}',true)">販賣此裝備</button></div>`;
   showModal("村莊商人・裝備收購", `<div style="background:rgba(127,29,29,0.22);border:1px solid #9f1239;border-radius:12px;padding:9px;display:flex;flex-direction:column;gap:7px;"><div style="font-size:11.5px;font-weight:800;color:#fecdd3;">⚡ 一鍵販賣某品質以下（不含穿戴中與遠古裝備）</div><div class="chip-row">${bulkTiers.map(([ord, lbl]) => `<button class="filter-chip sell-chip ${merchantSellRarityMax===ord?"active":""}" onclick="merchantSellRarityMax=${ord};openMerchantModal('equip')">${lbl}</button>`).join("")}</div>${merchantSellRarityMax >= 0 ? `<button class="btn-danger" ${matched.length?"":"disabled"} onclick="confirmBulkSell(${merchantSellRarityMax})">一鍵販賣 ${matched.length} 件（+${totalGold} 金幣）</button>` : ""}</div><div class="inv-grid">${gridHtml}</div><div class="inv-detail-panel">${detailHtml}</div>`, tabsHtml);
 }
 function sellMat(kind, id, qty) {
@@ -6274,50 +6868,135 @@ function startSlotForge() {
   openForgeModal("craft");
   runSlotForgeAnimation(success, eq, meta, qty, rate);
 }
+let slotForgeClickState = null;
+
 function runSlotForgeAnimation(success, eq, meta, qty, rate) {
   forgeAnimating = true;
   forgeTimers.forEach(clearTimeout); forgeTimers = [];
   const ov = document.getElementById("forge-anim-overlay");
   if (!ov) { forgeAnimating = false; return; }
-  ov.classList.remove("hidden");
-  ov.innerHTML = `<div class="forge-stage" id="forge-stage">
-    <div style="font-size:14px;font-weight:900;color:#fde68a;">🔥 敲擊鍛造中（成功率 ${Math.round(rate*100)}%）</div>
-    <div style="display:flex;align-items:center;gap:14px;margin:8px 0;">
-      ${renderIngotSVG(forgeIngotId, 52)}
-      <svg class="forge-hammer-svg" id="forge-hammer" width="64" height="64" viewBox="0 0 64 64"><rect x="16" y="14" width="32" height="16" rx="4" fill="#94a3b8" stroke="#1e293b" stroke-width="3"/><rect x="28" y="28" width="9" height="30" rx="3" fill="#92400e" stroke="#451a03" stroke-width="2.5"/></svg>
-    </div>
-    <div id="forge-strike-txt" style="font-size:12px;font-weight:800;color:#fed7aa;">第 1 / 3 錘</div>
-  </div>`;
-  const strikeOnce = (idx) => {
-    AudioEngine.playAnvil(idx);
-    const st = document.getElementById("forge-stage"), hm = document.getElementById("forge-hammer"), tx = document.getElementById("forge-strike-txt");
-    if (tx) tx.textContent = `第 ${idx + 1} / 3 錘`;
-    if (hm) { hm.classList.add("strike"); setTimeout(() => hm.classList.remove("strike"), 130); }
-    if (st) { st.classList.remove("shake"); void st.offsetWidth; st.classList.add("shake"); }
+  slotForgeClickState = {
+    hits: 0,
+    needed: 5,
+    resolving: false,
+    success,
+    eq,
+    meta,
+    qty,
+    rate
   };
-  forgeTimers.push(setTimeout(() => strikeOnce(0), 120));
-  forgeTimers.push(setTimeout(() => strikeOnce(1), 460));
-  forgeTimers.push(setTimeout(() => strikeOnce(2), 800));
-  forgeTimers.push(setTimeout(() => {
-    if (success && eq) {
-      const rCol = RARITIES[eq.rarity]?.color || "#facc15";
-      ov.innerHTML = `<div class="forge-result-card" style="border-color:${rCol};--rc:${rCol}44;">
-        <div class="forge-result-rays"></div>
-        <div style="font-size:18px;font-weight:900;color:${rCol};position:relative;">✨ 鍛造成功！</div>
-        <div style="position:relative;">${renderEquipSVG(eq, 74)}</div>
-        <div style="font-size:16px;font-weight:900;color:${rCol};position:relative;">${eq.name} (Lv.${eq.level})</div>
-        <div style="font-size:12px;color:#f3e4d0;position:relative;">${formatEquipStats(eq)}</div>
-        <button class="btn-primary" style="position:relative;margin-top:6px;padding:9px 26px;" onclick="closeForgeAnimOverlay()">收下裝備</button>
-      </div>`;
-    } else {
-      AudioEngine.playForgeFail();
-      ov.innerHTML = `<div class="forge-result-card fail">
-        <div style="font-size:18px;font-weight:900;color:#fca5a5;">💥 鍛造失敗</div>
-        <div style="font-size:12.5px;color:#fecdd3;line-height:1.55;">投入 ${meta.name} ×${qty} 未能凝鍊成型<br/>（成功率 ${Math.round(rate*100)}%）</div>
-        <button class="btn-danger" style="margin-top:6px;padding:9px 26px;" onclick="closeForgeAnimOverlay()">確定</button>
-      </div>`;
+  ov.classList.remove("hidden");
+  ov.innerHTML = `<div class="forge-stage" id="forge-stage" onclick="onSlotForgeHammerClick()" style="cursor:pointer;user-select:none;">
+    <div style="font-size:15px;font-weight:900;color:#fde68a;letter-spacing:1.5px;">點擊敲打鐵砧（成功率 ${Math.round(rate*100)}%）</div>
+    <div style="position:relative;width:210px;height:142px;display:flex;align-items:flex-end;justify-content:center;margin:4px 0;">
+      <svg class="forge-hammer-svg" id="forge-hammer" width="128" height="112" viewBox="0 0 128 112" style="position:absolute;top:-6px;right:12px;z-index:3;transform-origin:88% 88%;">
+          <defs>
+            <linearGradient id="bhSteel" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#e2e8f0"/>
+              <stop offset="0.35" stop-color="#94a3b8"/>
+              <stop offset="0.78" stop-color="#475569"/>
+              <stop offset="1" stop-color="#1e293b"/>
+            </linearGradient>
+            <linearGradient id="bhWood" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#78350f"/>
+              <stop offset="0.45" stop-color="#b45309"/>
+              <stop offset="1" stop-color="#451a03"/>
+            </linearGradient>
+            <linearGradient id="bhCollar" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#f59e0b"/>
+              <stop offset="0.5" stop-color="#fef08a"/>
+              <stop offset="1" stop-color="#92400e"/>
+            </linearGradient>
+          </defs>
+          <g transform="rotate(-30 108 96)">
+            <rect x="100" y="24" width="12" height="74" rx="4" fill="url(#bhWood)" stroke="#2d1709" stroke-width="2.4"/>
+            <line x1="104" y1="36" x2="104" y2="88" stroke="#451a03" stroke-width="1" opacity="0.55"/>
+            <line x1="108" y1="42" x2="108" y2="84" stroke="#fde68a" stroke-width="0.9" opacity="0.28"/>
+            <rect x="98" y="88" width="16" height="8" rx="3" fill="#334155" stroke="#0f172a" stroke-width="1.8"/>
+            <rect x="97" y="42" width="18" height="6" rx="1.5" fill="url(#bhCollar)" stroke="#451a03" stroke-width="1.4"/>
+            <path d="M68 18 L142 18 L146 25 L146 39 L142 46 L68 46 L64 39 L64 25 Z" fill="url(#bhSteel)" stroke="#0f172a" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M72 22 L138 22 L140 27 L70 27 Z" fill="#f1f5f9" opacity="0.52"/>
+            <rect x="64" y="23" width="6" height="18" rx="1.5" fill="#cbd5e1" stroke="#334155" stroke-width="1.2"/>
+            <rect x="140" y="23" width="6" height="18" rx="1.5" fill="#94a3b8" stroke="#334155" stroke-width="1.2"/>
+            <rect x="99" y="20" width="14" height="24" rx="2" fill="url(#bhCollar)" stroke="#451a03" stroke-width="1.5" opacity="0.92"/>
+          </g>
+        </svg>
+      <div style="position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:2;filter:drop-shadow(0 0 10px #fb923c);">${renderIngotSVG(forgeIngotId, 48)}</div>
+      <svg width="160" height="68" viewBox="0 0 160 72" style="z-index:1;">
+        <path d="M10 22 H150 L132 36 H108 L116 64 H44 L52 36 H28 Z" fill="#475569" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M18 24 H142 L134 30 H26 Z" fill="#94a3b8" opacity="0.5"/>
+      </svg>
+    </div>
+    <div style="width:100%;height:10px;border-radius:999px;background:rgba(0,0,0,0.65);border:1px solid #f59e0b;overflow:hidden;">
+      <div id="forge-hit-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#fef08a);transition:width 0.14s ease;"></div>
+    </div>
+    <div id="forge-strike-txt" style="font-size:13.5px;font-weight:900;color:#fed7aa;">0 / 5 下（點擊畫面敲打）</div>
+  </div>`;
+}
+
+function onSlotForgeHammerClick() {
+  if (!slotForgeClickState || slotForgeClickState.resolving) return;
+  const stObj = slotForgeClickState;
+  stObj.hits++;
+  const h = stObj.hits;
+  AudioEngine.playAnvil(Math.min(2, Math.floor((h - 1) / 2)));
+  const st = document.getElementById("forge-stage");
+  const hm = document.getElementById("forge-hammer");
+  const tx = document.getElementById("forge-strike-txt");
+  const bar = document.getElementById("forge-hit-bar");
+  if (tx) tx.textContent = `${h} / ${stObj.needed} 下`;
+  if (bar) bar.style.width = `${Math.min(100, (h / stObj.needed) * 100)}%`;
+  if (hm) { hm.classList.add("strike"); setTimeout(() => hm.classList.remove("strike"), 120); }
+  if (st) {
+    st.classList.remove("shake"); void st.offsetWidth; st.classList.add("shake");
+    for (let i = 0; i < 14; i++) {
+      const sp = document.createElement("div");
+      sp.className = "forge-spark";
+      sp.style.left = "145px";
+      sp.style.top = "128px";
+      const ang = -Math.PI * (0.1 + Math.random() * 0.8);
+      const dist = 42 + Math.random() * 78;
+      sp.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(1) + "px");
+      sp.style.setProperty("--dy", (Math.sin(ang) * dist).toFixed(1) + "px");
+      st.appendChild(sp);
+      setTimeout(() => sp.remove(), 580);
     }
-  }, 1160));
+  }
+  if (h >= stObj.needed) {
+    stObj.resolving = true;
+    forgeTimers.push(setTimeout(() => {
+      const ov = document.getElementById("forge-anim-overlay");
+      if (!ov) { forgeAnimating = false; slotForgeClickState = null; return; }
+      if (stObj.success && stObj.eq) {
+        const eq = stObj.eq;
+        if (eq.rarity === "legendary" || eq.rarity === "ancient") {
+          ov.classList.add("hidden");
+          ov.innerHTML = "";
+          forgeAnimating = false;
+          slotForgeClickState = null;
+          showRegalRelicShowcase(eq);
+          return;
+        }
+        const rCol = RARITIES[eq.rarity]?.color || "#facc15";
+        ov.innerHTML = `<div class="forge-result-card" style="border-color:${rCol};--rc:${rCol}44;">
+          <div class="forge-result-rays"></div>
+          <div style="font-size:18px;font-weight:900;color:${rCol};position:relative;">✨ 鍛造成功！</div>
+          <div style="position:relative;margin:8px 0;">${renderEquipSVG(eq, 112)}</div>
+          <div style="font-size:17px;font-weight:900;color:${rCol};position:relative;">${eq.name}</div>
+          <div style="font-size:12.5px;color:#f3e4d0;position:relative;">${formatEquipStats(eq)}</div>
+          <button class="btn-primary" style="position:relative;margin-top:8px;padding:9px 28px;" onclick="closeForgeAnimOverlay()">收下裝備</button>
+        </div>`;
+      } else {
+        AudioEngine.playForgeFail();
+        ov.innerHTML = `<div class="forge-result-card fail">
+          <div style="font-size:18px;font-weight:900;color:#fca5a5;">💥 鍛造失敗</div>
+          <div style="font-size:12.5px;color:#fecdd3;line-height:1.55;">投入 ${stObj.meta.name} ×${stObj.qty} 未能凝鍊成型<br/>（成功率 ${Math.round(stObj.rate*100)}%）</div>
+          <button class="btn-danger" style="margin-top:6px;padding:9px 26px;" onclick="closeForgeAnimOverlay()">確定</button>
+        </div>`;
+      }
+      slotForgeClickState = null;
+    }, 340));
+  }
 }
 function closeForgeAnimOverlay() {
   forgeTimers.forEach(clearTimeout); forgeTimers = [];
@@ -6539,7 +7218,7 @@ function showRegalRelicShowcase(eq) {
       <div class="rr-altar-stage">
         <div class="rr-halo-ring">${renderAstrolabeSVG(false)}</div>
         <div class="rr-halo-ring-inner">${renderAstrolabeSVG(true)}</div>
-        <div class="rr-item-pedestal-float">${renderEquipSVG(eq, 98)}</div>
+        <div class="rr-item-pedestal-float">${renderEquipSVG(eq, 118)}</div>
         <div class="rr-pedestal-disc"></div>
         <div class="rr-pedestal-base"></div>
       </div>
@@ -6735,9 +7414,10 @@ window.addEventListener("error", function(e) {
     return fCircles.reduce((s, x) => s + x.qty, 0);
   }
   function calcForgeSuccessRate(total) {
-    if (total < 6) return 30;
+    if (total < 6) return 12;
     const clamped = Math.min(32, total);
-    return Math.round(30 + ((clamped - 6) / (32 - 6)) * 60);
+    const t = (clamped - 6) / (32 - 6); // 0..1
+    return Math.round(12 + Math.pow(t, 1.35) * 83); // 6 -> 12%, 12 -> 24%, 20 -> 49%, 28 -> 78%, 32 -> 95%
   }
   function calcForgeMinRarityTier() {
     if (!fCircles.length) return "common";
@@ -6755,35 +7435,57 @@ window.addEventListener("error", function(e) {
     if (avg >= 1.8) return "uncommon";
     return "common";
   }
+  const INGOT_STAGE_MAP = {
+    copperIngot: 1,
+    ironIngot: 2,
+    silverIngot: 3,
+    goldIngot: 3,
+    bloodIngot: 4,
+    mithrilIngot: 5,
+  };
   function rollForgeStageAndRarity() {
-    let totalBias = 0, totalCnt = 0;
+    let weightedStage = 0, totalCnt = 0, bloodCnt = 0, mithrilCnt = 0;
     for (const c of fCircles) {
-      const m = INGOT_META[c.ingotId] || INGOT_META.copperIngot;
-      totalBias += m.tierBias * c.qty;
+      const st = INGOT_STAGE_MAP[c.ingotId] || 1;
+      weightedStage += st * c.qty;
       totalCnt += c.qty;
+      if (c.ingotId === "bloodIngot") bloodCnt += c.qty;
+      if (c.ingotId === "mithrilIngot") mithrilCnt += c.qty;
     }
-    const avgBias = totalCnt ? totalBias / totalCnt : 0.1;
-    // Step 1: decide stage 1..5 (higher rarity ingots boost stage 5 odds)
-    const rStage = Math.random() + avgBias * 0.45;
-    const stage = rStage > 1.18 ? 5 : rStage > 0.92 ? 4 : rStage > 0.65 ? 3 : rStage > 0.38 ? 2 : 1;
+    const avgStage = totalCnt ? (weightedStage / totalCnt) : 1;
+    const qtyRatio = Math.max(0, Math.min(1, (totalCnt - 6) / 26)); // 6 -> 0, 32 -> 1
+    // Stage is determined directly by material source difficulty
+    let stage = Math.max(1, Math.min(5, Math.round(avgStage)));
+    const isFullHigh = (totalCnt >= 30) && (bloodCnt + mithrilCnt >= totalCnt * 0.75);
+    if (isFullHigh && stage < 4) stage = 4;
 
-    // Step 2: decide rarity with float range bias
-    const rRarity = Math.random() + avgBias * 0.42;
+    // Rarity boosted by both ingot quality and quantity (32 high-tier ingots -> legendary+, ~2.5% ancient)
     let rarity = "common";
-    if (rRarity > 1.22) rarity = "ancient";
-    else if (rRarity > 1.02) rarity = "legendary";
-    else if (rRarity > 0.80) rarity = "epic";
-    else if (rRarity > 0.54) rarity = "rare";
-    else if (rRarity > 0.28) rarity = "uncommon";
+    if (isFullHigh) {
+      const peakRoll = Math.random();
+      if (totalCnt >= 32 && peakRoll < 0.025) rarity = "ancient";
+      else if (peakRoll < 0.01) rarity = "ancient";
+      else rarity = "legendary";
+    } else {
+      const rRarity = Math.random() * 0.72 + ((avgStage - 1) / 4) * 0.42 + qtyRatio * 0.38;
+      if (rRarity > 1.32) rarity = "ancient";
+      else if (rRarity > 1.02) rarity = "legendary";
+      else if (rRarity > 0.78) rarity = "epic";
+      else if (rRarity > 0.52) rarity = "rare";
+      else if (rRarity > 0.26) rarity = "uncommon";
+    }
 
-    const itemLv = stage * 4;
+    // Internal itemLv mapped from material tier (not displayed in UI)
+    const baseLv = EQUIP_TIER_BASE_LV[stage] || 3;
+    const itemLv = Math.max(1, Math.round(baseLv + (rarity === "ancient" ? 2 : 0)));
     const eq = createEquipmentItem(fSlot, itemLv, rarity);
-    // Stage-based range adjustment (e.g. armor def/hp scaling)
-    const rangeFactor = 0.85 + Math.min(0.45, avgBias * 0.35) + Math.random() * 0.25;
-    if (eq.def) eq.def = Math.max(1, Math.round(eq.def * rangeFactor));
-    if (eq.atk) eq.atk = Math.max(1, Math.round(eq.atk * rangeFactor));
-    if (eq.hp)  eq.hp  = Math.max(1, Math.round(eq.hp * rangeFactor));
+    // Higher quantity adds a slight refine bonus (0.90 .. 1.15)
+    const refineFactor = 0.90 + qtyRatio * 0.20 + Math.random() * 0.12 + (rarity === "ancient" ? 0.12 : 0);
+    if (eq.def) eq.def = Math.max(1, Math.round(eq.def * refineFactor));
+    if (eq.atk) eq.atk = Math.max(1, Math.round(eq.atk * refineFactor));
+    if (eq.hp)  eq.hp  = Math.max(1, Math.round(eq.hp * refineFactor));
     eq.stage = stage;
+    eq.reqLv = EQUIP_TIER_REQ_LV[stage] || 1;
     return eq;
   }
 
@@ -6817,6 +7519,19 @@ window.addEventListener("error", function(e) {
     openForgeModal("craft");
   };
 
+    const FORGE_GOLD_PER_INGOT = {
+    copperIngot: 15,
+    ironIngot: 35,
+    silverIngot: 80,
+    goldIngot: 150,
+    bloodIngot: 320,
+    mithrilIngot: 650,
+  };
+  function calcForgeGoldCost4C() {
+    return fCircles.reduce((sum, c) => sum + (FORGE_GOLD_PER_INGOT[c.id] || 15) * c.qty, 0);
+  }
+  let forge4ClickState = null;
+
   window.startForge4Circle = function() {
     if (forgeAnimating || relicRevealAnimating) return;
     const total = totalForgeQty();
@@ -6828,10 +7543,19 @@ window.addEventListener("error", function(e) {
       showToast(`背包已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}）`);
       return;
     }
+    const forgeGoldCost = calcForgeGoldCost4C();
+    if (state.gold < forgeGoldCost) {
+      showToast(`金幣不足（鍛造需 ${forgeGoldCost} 金幣，目前 ${state.gold}）`);
+      return;
+    }
+    state.gold -= forgeGoldCost;
+    AudioEngine.playCoinCascade();
     const successRate = calcForgeSuccessRate(total);
     const succeeded = (Math.random() * 100) < successRate;
     const snapshot = fCircles.map(x => Object.assign({}, x));
     const eq = succeeded ? rollForgeStageAndRarity() : null;
+    const slotLabel = ITEM_TYPES[fSlot] || fSlot;
+    const firstIngotId = fCircles[0]?.id || "ironIngot";
 
     // Clear circles after consuming
     fCircles = [];
@@ -6840,44 +7564,159 @@ window.addEventListener("error", function(e) {
     const ov = document.getElementById("forge-anim-overlay");
     if (!ov) return;
     forgeAnimating = true;
+    forge4ClickState = {
+      hits: 0,
+      needed: 5,
+      resolving: false,
+      succeeded,
+      eq,
+      snapshot,
+      total,
+      successRate
+    };
     ov.classList.remove("hidden");
-    ov.innerHTML = `<div class="forge-stage" id="forge-stage-box">
-      <div style="font-size:14px;font-weight:900;color:#fde68a;">🔨 鍛造中（成功率 ${successRate}%）...</div>
-      <div style="font-size:11.5px;color:#e6cfa8;">投入 ${total} 顆礦錠・部位：${ITEM_TYPES[fSlot] || fSlot}</div>
+    ov.innerHTML = `<div class="forge-stage" id="forge-stage-box" onclick="onForge4CircleHammerClick()" style="cursor:pointer;user-select:none;">
+      <div style="font-size:15px;font-weight:900;color:#fde68a;letter-spacing:1px;">🔨 點擊敲打鐵砧（成功率 ${successRate}%）</div>
+      <div style="font-size:11.5px;color:#e6cfa8;">投入 ${total} 顆礦錠・部位：${slotLabel}</div>
+      <div style="position:relative;width:210px;height:142px;display:flex;align-items:flex-end;justify-content:center;margin:2px 0;">
+        <svg class="forge-hammer-svg" id="forge-hammer-4c" width="128" height="112" viewBox="0 0 128 112" style="position:absolute;top:-6px;right:12px;z-index:3;transform-origin:88% 88%;">
+          <defs>
+            <linearGradient id="bhSteel" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#e2e8f0"/>
+              <stop offset="0.35" stop-color="#94a3b8"/>
+              <stop offset="0.78" stop-color="#475569"/>
+              <stop offset="1" stop-color="#1e293b"/>
+            </linearGradient>
+            <linearGradient id="bhWood" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#78350f"/>
+              <stop offset="0.45" stop-color="#b45309"/>
+              <stop offset="1" stop-color="#451a03"/>
+            </linearGradient>
+            <linearGradient id="bhCollar" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#f59e0b"/>
+              <stop offset="0.5" stop-color="#fef08a"/>
+              <stop offset="1" stop-color="#92400e"/>
+            </linearGradient>
+          </defs>
+          <g transform="rotate(-30 108 96)">
+            <rect x="100" y="24" width="12" height="74" rx="4" fill="url(#bhWood)" stroke="#2d1709" stroke-width="2.4"/>
+            <line x1="104" y1="36" x2="104" y2="88" stroke="#451a03" stroke-width="1" opacity="0.55"/>
+            <line x1="108" y1="42" x2="108" y2="84" stroke="#fde68a" stroke-width="0.9" opacity="0.28"/>
+            <rect x="98" y="88" width="16" height="8" rx="3" fill="#334155" stroke="#0f172a" stroke-width="1.8"/>
+            <rect x="97" y="42" width="18" height="6" rx="1.5" fill="url(#bhCollar)" stroke="#451a03" stroke-width="1.4"/>
+            <path d="M68 18 L142 18 L146 25 L146 39 L142 46 L68 46 L64 39 L64 25 Z" fill="url(#bhSteel)" stroke="#0f172a" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M72 22 L138 22 L140 27 L70 27 Z" fill="#f1f5f9" opacity="0.52"/>
+            <rect x="64" y="23" width="6" height="18" rx="1.5" fill="#cbd5e1" stroke="#334155" stroke-width="1.2"/>
+            <rect x="140" y="23" width="6" height="18" rx="1.5" fill="#94a3b8" stroke="#334155" stroke-width="1.2"/>
+            <rect x="99" y="20" width="14" height="24" rx="2" fill="url(#bhCollar)" stroke="#451a03" stroke-width="1.5" opacity="0.92"/>
+          </g>
+        </svg>
+        <div style="position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:2;filter:drop-shadow(0 0 10px #fb923c);">${renderIngotSVG(firstIngotId, 48)}</div>
+        <svg width="160" height="68" viewBox="0 0 160 72" style="z-index:1;">
+          <path d="M10 22 H150 L132 36 H108 L116 64 H44 L52 36 H28 Z" fill="#475569" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M18 24 H142 L134 30 H26 Z" fill="#94a3b8" opacity="0.5"/>
+        </svg>
+      </div>
+      <div style="width:100%;height:10px;border-radius:999px;background:rgba(0,0,0,0.65);border:1px solid #f59e0b;overflow:hidden;">
+        <div id="forge-hit-bar-4c" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#fef08a);transition:width 0.14s ease;"></div>
+      </div>
+      <div id="forge-hit-txt-4c" style="font-size:13.5px;font-weight:900;color:#fed7aa;">0 / 5 下（點擊畫面敲打）</div>
     </div>`;
-    [0, 1, 2].forEach(i => {
-      forgeTimers.push(setTimeout(() => {
-        AudioEngine.playAnvil(i);
-        const sb = document.getElementById("forge-stage-box");
-        if (sb) { sb.classList.remove("shake"); void sb.offsetWidth; sb.classList.add("shake"); }
-      }, i * 360));
-    });
-    forgeTimers.push(setTimeout(() => {
-      forgeAnimating = false;
-      if (succeeded && eq) {
-        eq.isNew = true;
-        state.bagEquip.push(eq);
-        state.unreadBag = (state.unreadBag || 0) + 1;
-        AudioEngine.playLevelUp();
-        ov.innerHTML = `<div class="forge-result-card">
-          <div class="forge-result-rays"></div>
-          <div style="font-size:13px;font-weight:900;color:#fde047;">✨ 鍛造成功（第${eq.stage}階）</div>
-          ${renderEquipSVG(eq, 64)}
-          <div class="r-${eq.rarity}" style="font-size:18px;font-weight:900;">${eq.name}</div>
-          <div style="font-size:12px;color:#f3e4d0;">${formatEquipStats(eq)}</div>
-          <button class="btn-primary" onclick="closeForgeAnimOverlay()">收入背包</button>
-        </div>`;
-      } else {
-        AudioEngine.playForgeFail();
-        ov.innerHTML = `<div class="forge-result-card fail">
-          <div style="font-size:18px;font-weight:900;color:#fca5a5;">💥 鍛造失敗</div>
-          <div style="font-size:12px;color:#fecdd3;">投入的 ${snapshot.reduce((s,x)=>s+x.qty,0)} 顆礦錠已損耗。</div>
-          <button class="btn-danger" onclick="closeForgeAnimOverlay()">確定</button>
-        </div>`;
+  };
+
+  window.onForge4CircleHammerClick = function() {
+    if (!forge4ClickState || forge4ClickState.resolving) return;
+    const stObj = forge4ClickState;
+    stObj.hits++;
+    const h = stObj.hits;
+    AudioEngine.playAnvil(Math.min(2, Math.floor((h - 1) / 2)));
+    const sb = document.getElementById("forge-stage-box");
+    const hm = document.getElementById("forge-hammer-4c");
+    const bar = document.getElementById("forge-hit-bar-4c");
+    const txt = document.getElementById("forge-hit-txt-4c");
+    if (bar) bar.style.width = `${Math.min(100, (h / stObj.needed) * 100)}%`;
+    if (txt) txt.textContent = `${h} / ${stObj.needed} 下`;
+    if (hm) { hm.classList.add("strike"); setTimeout(() => hm.classList.remove("strike"), 120); }
+    if (sb) {
+      sb.classList.remove("shake"); void sb.offsetWidth; sb.classList.add("shake");
+      for (let i = 0; i < 16; i++) {
+        const sp = document.createElement("div");
+        sp.className = "forge-spark";
+        sp.style.left = "145px";
+        sp.style.top = "138px";
+        const ang = -Math.PI * (0.1 + Math.random() * 0.8);
+        const dist = 42 + Math.random() * 82;
+        sp.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(1) + "px");
+        sp.style.setProperty("--dy", (Math.sin(ang) * dist).toFixed(1) + "px");
+        sb.appendChild(sp);
+        setTimeout(() => sp.remove(), 580);
       }
-      saveState();
-      updateHUD();
-    }, 1220));
+    }
+    if (h >= stObj.needed) {
+      stObj.resolving = true;
+      forgeTimers.push(setTimeout(() => {
+        forgeAnimating = false;
+        const ov = document.getElementById("forge-anim-overlay");
+        if (!ov) { forge4ClickState = null; return; }
+        if (stObj.succeeded && stObj.eq) {
+          const eq = stObj.eq;
+          eq.isNew = true;
+          state.bagEquip.push(eq);
+          state.unreadBag = (state.unreadBag || 0) + 1;
+          saveState();
+          updateHUD();
+          AudioEngine.playLevelUp();
+          const rObj = RARITIES[eq.rarity] || RARITIES.common;
+          const rCol = rObj.color || "#f59e0b";
+          const reqLv = getEquipTierReqLv(eq);
+          const canEq = state.level >= reqLv;
+          const statTiles = [
+            eq.atk ? `<div class="bs-stat-tile">⚔️ 攻擊 +${eq.atk}</div>` : "",
+            eq.def ? `<div class="bs-stat-tile">🛡️ 防禦 +${eq.def}</div>` : "",
+            eq.hp  ? `<div class="bs-stat-tile">❤️ 生命 +${eq.hp}</div>` : "",
+            eq.aspd ? `<div class="bs-stat-tile">⚡ 攻速 +${Math.round(eq.aspd * 100)}%</div>` : "",
+          ].filter(Boolean).join("") || `<div class="bs-stat-tile">無額外屬性</div>`;
+          const embers = Array.from({ length: 14 }, (_, i) => {
+            const left = (8 + (i * 6.8) % 84).toFixed(1);
+            const sz = (4 + (i % 4) * 2);
+            const dur = (2.6 + (i % 5) * 0.45).toFixed(2);
+            const dl = (-(i % 4) * 0.6).toFixed(2);
+            return `<div class="bs-ember" style="left:${left}%;bottom:${(6 + (i % 3) * 8)}%;--sz:${sz}px;--dur:${dur}s;--dl:${dl}s;"></div>`;
+          }).join("");
+          ov.innerHTML = `${embers}<div class="bs-showcase-card" style="--bs-accent:${rCol};--bs-glow:${rCol}88;">
+            <span class="bs-rivet tl"></span><span class="bs-rivet tr"></span>
+            <span class="bs-rivet bl"></span><span class="bs-rivet br"></span>
+            <div class="bs-badge">🔥 淬火完成・名匠打造</div>
+            <div class="bs-title">鍛造成功</div>
+            <div class="bs-anvil-stage">
+              <div class="bs-heat-glow"></div>
+              <div class="bs-item-float">${renderEquipSVG(eq, 108)}</div>
+              <svg width="136" height="44" viewBox="0 0 160 56" style="position:relative;z-index:2;margin-top:-10px;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.85));">
+                <path d="M12 16 H148 L130 28 H108 L116 50 H44 L52 28 H30 Z" fill="#334155" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M20 18 H140 L132 24 H28 Z" fill="#f97316" opacity="0.45"/>
+              </svg>
+            </div>
+            <div class="bs-item-name" style="color:${rCol};">${eq.name}</div>
+            <div style="font-size:11.5px;color:#fed7aa;font-weight:800;">${rObj.name}品質・${renderEquipReqLvHTML(eq, "需角色 Lv.")}</div>
+            <div class="bs-stats-grid">${statTiles}</div>
+            <div style="display:flex;gap:8px;width:100%;margin-top:6px;position:relative;z-index:3;">
+              <button class="btn-secondary" style="flex:1;padding:10px;" ${canEq ? "" : "disabled"} onclick="equipItem('${eq.uid}',null,true);closeForgeAnimOverlay()">${canEq ? "立即穿戴" : `需Lv.${reqLv}`}</button>
+              <button class="btn-primary" style="flex:1.15;padding:10px;" onclick="closeForgeAnimOverlay()">收入背包</button>
+            </div>
+          </div>`;
+        } else {
+          AudioEngine.playForgeFail();
+          ov.innerHTML = `<div class="forge-result-card fail">
+            <div style="font-size:18px;font-weight:900;color:#fca5a5;">💥 鍛造失敗</div>
+            <div style="font-size:12px;color:#fecdd3;">投入的 ${stObj.snapshot.reduce((s,x)=>s+x.qty,0)} 顆礦錠已損耗。</div>
+            <button class="btn-danger" style="margin-top:6px;padding:9px 26px;" onclick="closeForgeAnimOverlay()">確定</button>
+          </div>`;
+          saveState();
+          updateHUD();
+        }
+        forge4ClickState = null;
+      }, 340));
+    }
   };
   window.closeForgeAnimOverlay = function() {
     forgeTimers.forEach(clearTimeout); forgeTimers = [];
@@ -6953,7 +7792,7 @@ window.addEventListener("error", function(e) {
               <div class="inv-detail-sub">需求：${cost.gold}金・${matTxt}</div>
             </div>
           </div>
-          <div class="inv-detail-actions"><button class="btn-primary" ${ok?"":"disabled"} onclick="repairRelic('${rel.uid}')">修復遺物</button></div>
+          <div class="inv-detail-actions"><button class="btn-primary" ${ok?"":"disabled"} onclick="repairRelicFromForge('${rel.uid}')">修復遺物</button></div>
         </div>`;
       }).join("");
       showModal("鍛造台・遺物修復", list, tabsHtml, null, "forge-themed", getForgeBgSvg());
@@ -7016,16 +7855,116 @@ window.addEventListener("error", function(e) {
     const maxN = getMaxSmeltCount(id);
     const n = Math.min(count, maxN);
     if (n <= 0) return;
+    const prevBody = document.querySelector("#modal-root .modal-body");
+    const savedScroll = prevBody ? prevBody.scrollTop : 0;
     for (const [k, v] of Object.entries(ig.req)) state.ores[k] = Math.max(0, (state.ores[k] || 0) - v * n);
     state.ingots[id] = (state.ingots[id] || 0) + n;
     AudioEngine.playAnvil(1);
     saveState();
     showToast(`熔煉獲得 ${ig.name} ×${n}`);
     openForgeModal("smelt");
+    requestAnimationFrame(() => {
+      const nextBody = document.querySelector("#modal-root .modal-body");
+      if (nextBody) nextBody.scrollTop = savedScroll;
+    });
   };
 
   // 4. Override Bag Modal: 1.裝備 2.礦物 3.道具(含技能卷) 4.遺物
   let bagMode = "equip";
+  
+  window.dropEquipFromBag = function(uid, returnTab = "equip") {
+    const idx = state.bagEquip.findIndex(x => x.uid === uid);
+    if (idx < 0) return;
+    const eq = state.bagEquip[idx];
+    const rCol = RARITIES[eq.rarity]?.color || "#fde68a";
+    showModal("🗑️ 確認丟棄", `<div style="font-size:13.5px;line-height:1.7;color:#f3e4d0;text-align:center;padding:8px 0;">
+        確定要丟棄裝備 <b style="color:${rCol};">「${eq.name}」</b> 嗎？<br/>
+        <span style="color:#fca5a5;font-size:11.5px;">（丟棄後將永久消失，無法復原）</span>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
+        <button class="btn-secondary" onclick="openBagModal('${returnTab}')">取消</button>
+        <button class="btn-danger" onclick="confirmDropEquipFromBag('${uid}','${returnTab}')">確認丟棄</button>
+      </div>`, "", () => openBagModal(returnTab));
+  };
+  window.confirmDropEquipFromBag = function(uid, returnTab = "equip") {
+    const idx = state.bagEquip.findIndex(x => x.uid === uid);
+    if (idx < 0) { openBagModal(returnTab); return; }
+    const eq = state.bagEquip.splice(idx, 1)[0];
+    selectedBagKey = null;
+    saveState();
+    showToast(`已丟棄「${eq.name}」`);
+    openBagModal(returnTab);
+  };
+  window.dropPotionFromBag = function(pid, qty = 1, returnTab = "props") {
+    const cur = state.potions[pid] || 0;
+    if (cur <= 0) return;
+    const p = POTIONS[pid];
+    const n = Math.min(cur, qty);
+    showModal("🗑️ 確認丟棄", `<div style="font-size:13.5px;line-height:1.7;color:#f3e4d0;text-align:center;padding:8px 0;">
+        確定要丟棄 <b>「${p ? p.name : pid}」×${n}</b> 嗎？<br/>
+        <span style="color:#fca5a5;font-size:11.5px;">（丟棄後將永久消失，無法復原）</span>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
+        <button class="btn-secondary" onclick="openBagModal('${returnTab}')">取消</button>
+        <button class="btn-danger" onclick="confirmDropPotionFromBag('${pid}',${qty},'${returnTab}')">確認丟棄</button>
+      </div>`, "", () => openBagModal(returnTab));
+  };
+  window.confirmDropPotionFromBag = function(pid, qty = 1, returnTab = "props") {
+    const cur = state.potions[pid] || 0;
+    if (cur <= 0) { openBagModal(returnTab); return; }
+    const p = POTIONS[pid];
+    state.potions[pid] = Math.max(0, cur - qty);
+    if (state.potions[pid] === 0) selectedBagKey = null;
+    saveState();
+    showToast(`已丟棄「${p ? p.name : pid}」×${Math.min(cur, qty)}`);
+    openBagModal(returnTab);
+  };
+  window.dropScrollFromBag = function(skillKey, returnTab = "props") {
+    const cur = (state.skillScrolls && state.skillScrolls[skillKey]) || 0;
+    if (cur <= 0) return;
+    const sc = SKILL_SCROLLS[skillKey];
+    showModal("🗑️ 確認丟棄", `<div style="font-size:13.5px;line-height:1.7;color:#f3e4d0;text-align:center;padding:8px 0;">
+        確定要丟棄 <b style="color:${sc ? sc.color : "#fde68a"};">「${sc ? sc.name : skillKey}」</b> 嗎？<br/>
+        <span style="color:#fca5a5;font-size:11.5px;">（丟棄後將永久消失，無法復原）</span>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
+        <button class="btn-secondary" onclick="openBagModal('${returnTab}')">取消</button>
+        <button class="btn-danger" onclick="confirmDropScrollFromBag('${skillKey}','${returnTab}')">確認丟棄</button>
+      </div>`, "", () => openBagModal(returnTab));
+  };
+  window.confirmDropScrollFromBag = function(skillKey, returnTab = "props") {
+    const cur = (state.skillScrolls && state.skillScrolls[skillKey]) || 0;
+    if (cur <= 0) { openBagModal(returnTab); return; }
+    const sc = SKILL_SCROLLS[skillKey];
+    state.skillScrolls[skillKey] = Math.max(0, cur - 1);
+    if (state.skillScrolls[skillKey] === 0) selectedBagKey = null;
+    saveState();
+    showToast(`已丟棄「${sc ? sc.name : skillKey}」`);
+    openBagModal(returnTab);
+  };
+  window.dropRelicFromBag = function(uid, returnTab = "relics") {
+    const idx = state.relics.findIndex(x => x.uid === uid);
+    if (idx < 0) return;
+    const rel = state.relics[idx];
+    showModal("🗑️ 確認丟棄", `<div style="font-size:13.5px;line-height:1.7;color:#f3e4d0;text-align:center;padding:8px 0;">
+        確定要丟棄古代遺物 <b style="color:#fb7185;">「${rel.name}」</b> 嗎？<br/>
+        <span style="color:#fca5a5;font-size:11.5px;">（丟棄後將永久消失，無法復原）</span>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
+        <button class="btn-secondary" onclick="openBagModal('${returnTab}')">取消</button>
+        <button class="btn-danger" onclick="confirmDropRelicFromBag('${uid}','${returnTab}')">確認丟棄</button>
+      </div>`, "", () => openBagModal(returnTab));
+  };
+  window.confirmDropRelicFromBag = function(uid, returnTab = "relics") {
+    const idx = state.relics.findIndex(x => x.uid === uid);
+    if (idx < 0) { openBagModal(returnTab); return; }
+    const rel = state.relics.splice(idx, 1)[0];
+    selectedBagKey = null;
+    saveState();
+    showToast(`已丟棄遺物「${rel.name}」`);
+    openBagModal(returnTab);
+  };
+
   window.openBagModal = function(tab = bagMode) {
     if (tab === "all") tab = "equip";
     if (tab === "items") tab = "props";
@@ -7079,17 +8018,22 @@ window.addEventListener("error", function(e) {
     if (sel) {
       if (sel.kind === "equip") {
         const eq = sel.equip;
+        const isRing = slotToType(eq.slot) === "ring";
+        const equipActionHtml = isRing
+          ? `<button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','equip','ring1')">左戒</button><button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','equip','ring2')">右戒</button>`
+          : `<button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','equip')">穿戴</button>`;
         const sellActionHtml = inGame ? "" : `<button class="btn-secondary" onclick="sellEquip('${eq.uid}',false,'equip')">出售</button>`;
-        detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name} (Lv.${eq.level})</div><div class="inv-detail-sub">${formatEquipStats(eq)}</div></div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions"><button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','equip')">穿戴</button>${sellActionHtml}</div>`;
+        const dropActionHtml = `<button class="btn-danger" onclick="dropEquipFromBag('${eq.uid}','equip')">丟棄</button>`;
+        detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name}</div><div class="inv-detail-sub">${formatEquipStats(eq)}</div></div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipActionHtml}${sellActionHtml}${dropActionHtml}</div>`;
       } else if (sel.kind === "potion") {
         const p = sel.potion;
-        detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${p.rarity}">${renderPotionSVG(p.id, 36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${p.rarity}">${p.name} ×${sel.qty}</div><div class="inv-detail-sub">恢復 40% 生命（${getPotionHealAmount()} HP）</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="usePotionFromBag('${p.id}','props')">使用 1 瓶</button></div>`;
+        detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${p.rarity}">${renderPotionSVG(p.id, 36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${p.rarity}">${p.name} ×${sel.qty}</div><div class="inv-detail-sub">恢復 40% 生命（${getPotionHealAmount()} HP）</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="usePotionFromBag('${p.id}','props')">使用 1 瓶</button><button class="btn-danger" onclick="dropPotionFromBag('${p.id}',1,'props')">丟棄 1 瓶</button></div>`;
       } else if (sel.kind === "scroll") {
         const sc = sel.scroll, already = hasSkill(sc.skillKey), lvOk = state.level >= sc.reqLv;
-        detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon" style="border-color:${sc.color};font-size:28px;">📜</div><div class="inv-detail-info"><div class="inv-detail-title" style="color:${sc.color};">${sc.name} ×${sel.qty}</div><div class="inv-detail-sub">${sc.desc}</div></div></div><div class="inv-detail-actions"><button class="btn-primary" ${(already||!lvOk)?"disabled":""} onclick="useSkillScroll('${sc.skillKey}','props')">${already?"已習得":"使用解鎖"}</button></div>`;
+        detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon" style="border-color:${sc.color};font-size:28px;">📜</div><div class="inv-detail-info"><div class="inv-detail-title" style="color:${sc.color};">${sc.name} ×${sel.qty}</div><div class="inv-detail-sub">${sc.desc}</div></div></div><div class="inv-detail-actions"><button class="btn-primary" ${(already||!lvOk)?"disabled":""} onclick="useSkillScroll('${sc.skillKey}','props')">${already?"已習得":"使用解鎖"}</button><button class="btn-danger" onclick="dropScrollFromBag('${sc.skillKey}','props')">丟棄</button></div>`;
       } else if (sel.kind === "relic") {
         const rel = sel.relic;
-        detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-ancient">${renderRelicSVG(36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-ancient">${rel.name} (Lv.${rel.itemLevel})</div><div class="inv-detail-sub">請至村莊「鍛造 → 修復」進行修復</div></div></div>`;
+        detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-ancient">${renderRelicSVG(36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-ancient">${rel.name} (Lv.${rel.itemLevel})</div><div class="inv-detail-sub">請至村莊「鍛造 → 修復」進行修復</div></div></div><div class="inv-detail-actions"><button class="btn-danger" onclick="dropRelicFromBag('${rel.uid}','relics')">丟棄</button></div>`;
       }
     }
     showModal("人物背包", `<div class="inv-cap-bar ${used >= BAG_MAX_SLOTS ? "is-full" : ""}"><span>🎒 背包容量</span><span><b>${used} / ${BAG_MAX_SLOTS}</b> 格</span></div><div class="inv-grid">${gridHtml}</div><div class="inv-detail-panel">${detailHtml}</div>`, tabsHtml);

@@ -2032,6 +2032,106 @@
     border: 1px solid #fb7185; border-radius: 999px; padding: 0 5px; line-height: 1.25; pointer-events: none;
   }
 
+
+  .thief-afterimage {
+    position: absolute;
+    pointer-events: none;
+    z-index: 12;
+    opacity: 0.55;
+    filter: drop-shadow(0 0 8px rgba(250,204,21,0.55));
+    animation: thiefAfterFade 0.55s ease-out forwards;
+  }
+  @keyframes thiefAfterFade {
+    0% { opacity: 0.6; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.85); }
+  }
+  .witch-wisp {
+    animation: witchWispFloat 1.8s ease-in-out infinite alternate;
+  }
+  @keyframes witchWispFloat {
+    0% { transform: translateY(0px); opacity: 0.75; }
+    100% { transform: translateY(-4px); opacity: 1; }
+  }
+
+
+  /* ===== SPELL-TO-CAMERA & PERSISTENT DEBUFF OVERLAYS ===== */
+  .debuff-overlay {
+    position: absolute; inset: 0; pointer-events: none; z-index: 23;
+    border-radius: 13px; overflow: hidden;
+    visibility: hidden; opacity: 0; animation: none !important;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+  }
+  .debuff-overlay.active { visibility: visible; opacity: 1; }
+
+  /* Persistent Burn border glow */
+  #burn-overlay.active {
+    box-shadow:
+      inset 0 0 36px 10px rgba(249, 115, 22, 0.88),
+      inset 0 0 72px 16px rgba(220, 38, 38, 0.58);
+    border: 3px solid rgba(253, 186, 116, 0.95);
+    animation: burnBorderPulse 0.55s ease-in-out infinite alternate !important;
+  }
+  @keyframes burnBorderPulse {
+    from { filter: brightness(0.95); opacity: 0.82; }
+    to { filter: brightness(1.32); opacity: 1; }
+  }
+
+  /* Persistent Frost/Slow border */
+  #slow-overlay.active {
+    box-shadow:
+      inset 0 0 32px 8px rgba(56, 189, 248, 0.82),
+      inset 0 0 64px 12px rgba(14, 165, 233, 0.48);
+    border: 2.5px solid rgba(186, 230, 253, 0.92);
+    animation: slowFrostPulse 1.0s ease-in-out infinite alternate !important;
+  }
+  @keyframes slowFrostPulse {
+    from { opacity: 0.78; }
+    to { opacity: 1; }
+  }
+
+  /* Persistent Silence Talisman covering screen softly (smaller & more translucent) */
+  #silence-overlay.active {
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle, rgba(88, 28, 135, 0.06) 25%, rgba(59, 7, 100, 0.22) 100%);
+    z-index: 24;
+  }
+  .silence-talisman-svg {
+    width: 48%; max-width: 148px; height: auto; opacity: 0.34;
+    filter: drop-shadow(0 0 14px rgba(192, 132, 252, 0.75));
+    animation: talismanSway 2.2s ease-in-out infinite alternate;
+  }
+  @keyframes talismanSway {
+    from { transform: rotate(-2.5deg) scale(0.98); }
+    to { transform: rotate(2.5deg) scale(1.02); }
+  }
+
+  /* Stun orbiting stars ring around the edges */
+  .stun-outer-ring {
+    position: absolute; inset: 8px; pointer-events: none; z-index: 26;
+    animation: stunRingSpin 2.6s linear infinite;
+  }
+  @keyframes stunRingSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* Spell projectile flying towards camera */
+  .spell-cam-proj {
+    position: absolute; pointer-events: none; z-index: 34;
+    width: 64px; height: 64px; margin-left: -32px; margin-top: -32px;
+    display: flex; align-items: center; justify-content: center;
+    will-change: transform, opacity;
+  }
+  .spell-cam-flash {
+    position: absolute; inset: 0; pointer-events: none; z-index: 33;
+    border-radius: 13px;
+    animation: spellFlashOut 0.42s ease-out forwards;
+  }
+  @keyframes spellFlashOut {
+    0% { opacity: 0.85; }
+    100% { opacity: 0; }
+  }
+
 </style>
 <meta name="theme-color" content="#140f0c" />
 <meta name="apple-mobile-web-app-title" content="深淵掘起" />
@@ -2209,7 +2309,26 @@
         <svg id="swipe-svg-layer"></svg>
         <div id="fx-layer"></div>
         <div id="banner-layer"></div>
+                <div id="burn-overlay" class="debuff-overlay" aria-hidden="true"></div>
+        <div id="slow-overlay" class="debuff-overlay" aria-hidden="true"></div>
+        <div id="silence-overlay" class="debuff-overlay" aria-hidden="true">
+          <svg class="silence-talisman-svg" viewBox="0 0 180 260" fill="none">
+            <rect x="20" y="14" width="140" height="232" rx="14" fill="rgba(126,34,206,0.42)" stroke="#e879f9" stroke-width="5"/>
+            <rect x="30" y="24" width="120" height="212" rx="8" stroke="#fde047" stroke-width="2" stroke-dasharray="8 6"/>
+            <path d="M90 52 L116 98 L64 98 Z" stroke="#f0abfc" stroke-width="4" fill="rgba(232,121,249,0.22)"/>
+            <circle cx="90" cy="140" r="30" stroke="#fef08a" stroke-width="4"/>
+            <path d="M62 112 L118 168 M118 112 L62 168" stroke="#f43f5e" stroke-width="5" stroke-linecap="round"/>
+            <text x="90" y="210" font-size="28" font-weight="900" fill="#fef08a" text-anchor="middle" letter-spacing="4">封魔</text>
+          </svg>
+        </div>
         <div id="stun-overlay" class="hidden" aria-live="polite">
+          <svg class="stun-outer-ring" viewBox="0 0 240 240" fill="none">
+            <circle cx="120" cy="120" r="98" stroke="rgba(253,224,71,0.45)" stroke-width="2.5" stroke-dasharray="12 10"/>
+            <polygon points="120,10 125,22 138,22 127,30 131,42 120,34 109,42 113,30 102,22 115,22" fill="#fef08a" stroke="#78350f" stroke-width="1"/>
+            <polygon points="210,120 202,127 202,140 194,129 182,133 190,122 182,111 194,115 202,104 202,117" fill="#fb923c" stroke="#78350f" stroke-width="1"/>
+            <polygon points="120,230 115,218 102,218 113,210 109,198 120,206 131,198 127,210 138,218 125,218" fill="#e879f9" stroke="#581c87" stroke-width="1"/>
+            <polygon points="30,120 38,113 38,100 46,111 58,107 50,118 58,129 46,125 38,136 38,123" fill="#7dd3fc" stroke="#0c4a6e" stroke-width="1"/>
+          </svg>
           <div class="stun-banner">
             <div class="stun-stars-wrap">
               <svg class="stun-orbit-svg" viewBox="0 0 72 26">
@@ -3713,7 +3832,7 @@ function renderMonsterSVG(id, tier = "normal", isMiniBoss = false) {
     case "slime": return `<svg viewBox="0 0 64 64"><path d="M12 46 Q10 16 32 16 Q54 16 52 46 Q48 54 32 54 Q16 54 12 46 Z" fill="${col}" stroke="#142914" stroke-width="3"/><circle cx="24" cy="39" r="4" fill="#111"/><circle cx="40" cy="39" r="4" fill="#111"/></svg>`;
     case "bat": return `<svg viewBox="0 0 64 64"><path d="M4 22 Q16 14 26 28 L38 28 Q48 14 60 22 Q54 38 44 38 L38 46 L26 46 L20 38 Q10 38 4 22 Z" fill="${col}" stroke="#1e1033" stroke-width="2.5"/><circle cx="27" cy="34" r="3" fill="#fde047"/><circle cx="37" cy="34" r="3" fill="#fde047"/></svg>`;
     case "thief": return `<svg viewBox="0 0 64 64">
-      <circle cx="48" cy="28" r="11" fill="#d97706" stroke="#78350f" stroke-width="2.5"/>
+      <circle cx="48" cy="28" r="10.5" fill="#d97706" stroke="#78350f" stroke-width="2.4"/>
       <text x="48" y="32" font-size="11" font-weight="900" fill="#fef08a" text-anchor="middle">$</text>
       <path d="M6 26 L16 20 L19 32 Z M44 26 L38 22 L39 31 Z" fill="#65a30d" stroke="#1a2e05" stroke-width="2"/>
       <circle cx="26" cy="34" r="15" fill="#84cc16" stroke="#1a2e05" stroke-width="2.8"/>
@@ -3722,11 +3841,61 @@ function renderMonsterSVG(id, tier = "normal", isMiniBoss = false) {
       <circle cx="20" cy="31.5" r="2.8" fill="#fef08a"/>
       <circle cx="32" cy="31.5" r="2.8" fill="#fef08a"/>
       <path d="M18 41 Q26 46 34 40" stroke="#1a2e05" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <path d="M8 46 L17 39 L19 42 L10 49 Z" fill="#cbd5e1" stroke="#334155" stroke-width="1.4"/>
+      <!-- Dagger -->
+      <g transform="rotate(-18 14 46)">
+        <polygon points="3,49 16,42 18,46 5,51" fill="#e2e8f0" stroke="#334155" stroke-width="1.4"/>
+        <rect x="16" y="40" width="3.5" height="9" rx="1" fill="#facc15" stroke="#78350f" stroke-width="1"/>
+        <rect x="19.5" y="42.5" width="7" height="4" rx="1.2" fill="#7c2d12"/>
+      </g>
     </svg>`;
     case "goblin": return `<svg viewBox="0 0 64 64"><path d="M8 28 L18 24 L20 34 Z M56 28 L46 24 L44 34 Z" fill="${col}" stroke="#1f2e0d" stroke-width="2"/><circle cx="32" cy="32" r="16" fill="${col}" stroke="#1f2e0d" stroke-width="3"/><circle cx="26" cy="30" r="3.5" fill="#facc15"/><circle cx="38" cy="30" r="3.5" fill="#facc15"/></svg>`;
     case "beetle": return `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="18" ry="18" fill="${col}" stroke="#3b1d0b" stroke-width="3"/><line x1="32" y1="18" x2="32" y2="54" stroke="#3b1d0b" stroke-width="2.5"/><circle cx="24" cy="28" r="3" fill="#fff"/><circle cx="40" cy="28" r="3" fill="#fff"/></svg>`;
     case "wraith": return `<svg viewBox="0 0 64 64"><path d="M16 52 L16 28 Q16 10 32 10 Q48 10 48 28 L48 52 L40 46 L32 54 L24 46 Z" fill="${col}" stroke="#082f49" stroke-width="2.8" opacity="0.92"/><circle cx="26" cy="28" r="4" fill="#082f49"/><circle cx="38" cy="28" r="4" fill="#082f49"/></svg>`;
+    case "arcMage": return `<svg viewBox="0 0 64 64">
+      <!-- Arcane hood & robe -->
+      <path d="M14 54 L18 28 Q32 8 46 28 L50 54 Z" fill="${col}" stroke="#1e3a8a" stroke-width="2.8"/>
+      <ellipse cx="32" cy="28" rx="11" ry="9" fill="#0f172a"/>
+      <circle cx="28" cy="28" r="2.8" fill="#e0f2fe"/><circle cx="36" cy="28" r="2.8" fill="#e0f2fe"/>
+      <!-- Staff -->
+      <line x1="51" y1="56" x2="54" y2="14" stroke="#78350f" stroke-width="3.2" stroke-linecap="round"/>
+      <polygon points="54,4 59,12 54,19 49,12" fill="#7dd3fc" stroke="#0369a1" stroke-width="1.5"/>
+      <circle cx="54" cy="12" r="2.4" fill="#fff"/>
+    </svg>`;
+    case "pyroMage": return `<svg viewBox="0 0 64 64">
+      <path d="M14 54 L18 28 Q32 8 46 28 L50 54 Z" fill="${col}" stroke="#7c2d12" stroke-width="2.8"/>
+      <ellipse cx="32" cy="28" rx="11" ry="9" fill="#431407"/>
+      <circle cx="28" cy="28" r="2.8" fill="#fef08a"/><circle cx="36" cy="28" r="2.8" fill="#fef08a"/>
+      <!-- Flame Staff -->
+      <line x1="51" y1="56" x2="54" y2="16" stroke="#451a03" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M54 3 Q61 10 58 17 Q54 20 50 17 Q47 10 54 3 Z" fill="#f97316" stroke="#fef08a" stroke-width="1.3"/>
+      <circle cx="54" cy="13" r="3" fill="#fef08a"/>
+    </svg>`;
+    case "hexWitch": return `<svg viewBox="0 0 64 64">
+      <!-- Ghost wisps -->
+      <g class="witch-wisp"><circle cx="11" cy="22" r="5" fill="#e879f9" opacity="0.85"/><circle cx="11" cy="22" r="2.2" fill="#fff"/></g>
+      <g class="witch-wisp" style="animation-delay:0.6s"><circle cx="54" cy="20" r="4.5" fill="#c084fc" opacity="0.85"/><circle cx="54" cy="20" r="2" fill="#fff"/></g>
+      <path d="M16 54 L20 28 Q32 10 44 28 L48 54 Z" fill="${col}" stroke="#3b0764" stroke-width="2.8"/>
+      <path d="M16 26 L32 6 L48 26 Z" fill="#581c87" stroke="#facc15" stroke-width="1.6"/>
+      <circle cx="28" cy="31" r="2.8" fill="#f0abfc"/><circle cx="36" cy="31" r="2.8" fill="#f0abfc"/>
+    </svg>`;
+    case "frostWitch": return `<svg viewBox="0 0 64 64">
+      <!-- Frost wisps -->
+      <g class="witch-wisp"><circle cx="11" cy="24" r="5" fill="#7dd3fc" opacity="0.85"/><circle cx="11" cy="24" r="2.2" fill="#fff"/></g>
+      <g class="witch-wisp" style="animation-delay:0.7s"><circle cx="54" cy="22" r="4.5" fill="#38bdf8" opacity="0.85"/><circle cx="54" cy="22" r="2" fill="#fff"/></g>
+      <path d="M16 54 L20 28 Q32 10 44 28 L48 54 Z" fill="${col}" stroke="#082f49" stroke-width="2.8"/>
+      <path d="M18 26 L32 7 L46 26 Z" fill="#0284c7" stroke="#e0f2fe" stroke-width="1.6"/>
+      <circle cx="28" cy="31" r="2.8" fill="#e0f2fe"/><circle cx="36" cy="31" r="2.8" fill="#e0f2fe"/>
+    </svg>`;
+    case "ironGuard": return `<svg viewBox="0 0 64 64">
+      <rect x="16" y="16" width="32" height="36" rx="10" fill="${col}" stroke="#1e293b" stroke-width="3"/>
+      <rect x="20" y="25" width="24" height="6" rx="2" fill="#0f172a"/>
+      <circle cx="27" cy="28" r="2.2" fill="#fde047"/><circle cx="37" cy="28" r="2.2" fill="#fde047"/>
+      <path d="M8 22 L18 24 L18 44 Q12 48 8 40 Z" fill="#64748b" stroke="#0f172a" stroke-width="2.2"/>
+    </svg>`;
+    case "speedImp": return `<svg viewBox="0 0 64 64">
+      <path d="M12 38 L22 14 L32 28 L42 12 L52 38 L38 54 L26 54 Z" fill="${col}" stroke="#115e59" stroke-width="2.6"/>
+      <circle cx="26" cy="34" r="3" fill="#fef08a"/><circle cx="38" cy="34" r="3" fill="#fef08a"/>
+    </svg>`;
     case "emberGolem": return `<svg viewBox="0 0 64 64"><polygon points="32,6 54,20 48,54 16,54 10,20" fill="${col}" stroke="#450a0a" stroke-width="3"/><circle cx="24" cy="30" r="4.5" fill="#fef08a"/><circle cx="40" cy="30" r="4.5" fill="#fef08a"/><path d="M22 44 L32 39 L42 44" stroke="#fef08a" stroke-width="3" fill="none"/></svg>`;
     case "frostWraith": return `<svg viewBox="0 0 64 64"><path d="M16 54 L14 26 Q32 4 50 26 L48 54 L38 44 L32 56 L26 44 Z" fill="${col}" stroke="#082f49" stroke-width="2.8"/><polygon points="22,28 28,25 26,33" fill="#fff"/><polygon points="42,28 36,25 38,33" fill="#fff"/></svg>`;
     case "voidHunter": return `<svg viewBox="0 0 64 64"><polygon points="32,6 56,30 42,56 22,56 8,30" fill="${col}" stroke="#1e1b4b" stroke-width="3"/><circle cx="32" cy="30" r="7" fill="#fef08a"/><circle cx="32" cy="30" r="3" fill="#1e1b4b"/></svg>`;
@@ -3898,6 +4067,39 @@ function rollMonsterLevel(floorIdx) {
   const [minL, maxL] = FLOOR_THEMES[floorIdx].monsterLv;
   return minL + Math.floor(Math.random() * (maxL - minL + 1));
 }
+
+function trySpawn2x2Monster(r, c, tile) {
+  const br = Math.min(ROWS - 2, r), bc = Math.min(COLS - 2, c);
+  // Protect critical tiles
+  for (let dr = 0; dr < 2; dr++) for (let dc = 0; dc < 2; dc++) {
+    const nt = grid[br + dr]?.[bc + dc];
+    if (nt && (nt.type === "portal" || nt.type === "chest" || nt.isBossAnchor || nt.isBossPart || (nt.type === "vein" && (nt.hasStairs || nt.hasKey)))) {
+      return false;
+    }
+  }
+  tile.w = 2; tile.h = 2;
+  tile.isBig2x2 = true;
+  tile.isBossAnchor = true; // reuse multi-tile overlay renderer
+  tile.hp = Math.round(tile.hp * 2.0);
+  tile.maxHp = tile.hp;
+  tile.atk = Math.round(tile.atk * 2.0);
+  tile.exp = Math.round(tile.exp * 2.0);
+  tile.gold = Math.round(tile.gold * 2.0);
+  for (let dr = 0; dr < 2; dr++) for (let dc = 0; dc < 2; dc++) {
+    const rr = br + dr, cc = bc + dc;
+    const nt = grid[rr]?.[cc];
+    if (nt && nt.type === "vein") {
+      spawnOreShatterFx(rr, cc, nt.lv);
+      if (inDungeon) dungeonVeinsBroken++;
+    }
+    if (dr === 0 && dc === 0) grid[rr][cc] = tile;
+    else grid[rr][cc] = { type: "monster", isBossPart: true, anchorRow: br, anchorCol: bc, id: tile.id };
+  }
+  spawnBurst(br, bc, "merge-elite", 2.0);
+  spawnFloatText(br, bc, "巨型2×2現身！", "crit", 0, -14);
+  return true;
+}
+
 function createMonsterTile(floorIdx, forcedTier = null, forcedId = null, forceMiniBoss = false, forceFlameCharge = false) {
   const theme = FLOOR_THEMES[Math.max(0, Math.min(FLOOR_THEMES.length - 1, floorIdx))];
   const dt = inDungeon ? DUNGEON_TIERS[dungeonTier] : null;
@@ -3923,7 +4125,8 @@ function createMonsterTile(floorIdx, forcedTier = null, forcedId = null, forceMi
   const atkMult = tier === "elite" ? 1.7 : tier === "rare" ? 1.35 : 1.0;
   const cdMult = tier === "elite" ? 0.85 : tier === "rare" ? 0.92 : 1.0;
   const rewardMult = tier === "elite" ? 3.1 : tier === "rare" ? 2.0 : 1.0;
-  const hasFlameCharge = (tier === "elite") && (forceFlameCharge || Math.random() < ELITE_FLAME_CHARGE_RATE);
+  const WARRIOR_FLAME_IDS = new Set(["ironGuard", "beetle", "emberGolem", "golem"]);
+  const hasFlameCharge = (tier === "elite") && WARRIOR_FLAME_IDS.has(mId) && (forceFlameCharge || Math.random() < ELITE_FLAME_CHARGE_RATE);
   const dHp = dt ? dt.hpMult * 1.25 : 1.0, dAtk = dt ? dt.atkMult * 1.25 : 1.0, dExp = dt ? dt.expMult : 1.0, dGold = dt ? dt.goldMult : 1.0;
   const maxHp = Math.round(base.hp * hpMult * dHp * theme.hpScale * (1 + floorIdx * 0.18) * MONSTER_STRENGTH_MULT);
   return {
@@ -4196,8 +4399,11 @@ function renderBossOverlay() {
       <div class="boss-leap-target-tag">⚠️ 躍擊落點・暈2秒</div>
     </div>`;
   }
+  const _artHtml = anc.t.isBig2x2
+    ? `<div class="monster-wrap" style="width:86%;height:86%;">${renderMonsterSVG(anc.t.monsterId, anc.t.tier, !!anc.t.isMiniBoss)}</div>`
+    : renderBossSVG();
   layer.innerHTML = `${targetHtml}<div id="boss-dom-${anc.t.id}" class="boss-entity ${isTgt ? "is-targeted" : ""} ${anc.t.leapTelegraphed ? "is-leap-crouch" : ""}" style="left:${rc.x}px;top:${rc.y}px;width:${bw}px;height:${bh}px;">
-    ${anc.t.skillTelegraphed ? `<div class="boss-charge-ring"></div>` : anc.t.leapTelegraphed ? `<div class="boss-charge-ring leap"></div>` : ""}${renderBossSVG()}
+    ${anc.t.skillTelegraphed ? `<div class="boss-charge-ring"></div>` : anc.t.leapTelegraphed ? `<div class="boss-charge-ring leap"></div>` : ""}${_artHtml}
     <div class="boss-badge" style="${anc.t.isWorldBoss ? 'background:linear-gradient(90deg,#991b1b,#b45309,#991b1b);border-color:#fde047;font-size:11px;' : ''}">Lv.${anc.t.lv} ${anc.t.isWorldBoss ? '世界BOSS(3×3)' : 'BOSS'}・${anc.t.name}</div>
     <div class="skill-pips" style="top:19px;">
       <span class="skill-pip ${pipCount >= 1 || isSkillNext ? pipCls : ""}"></span>
@@ -4217,10 +4423,116 @@ function resetBossLeapState() {
   const sh = document.getElementById("boss-air-shadow"); if (sh) sh.remove();
 }
 
+
+function updateDebuffOverlays() {
+  const b = document.getElementById("burn-overlay");
+  if (b) b.classList.toggle("active", playerBurnMs > 0);
+  const sl = document.getElementById("slow-overlay");
+  if (sl) sl.classList.toggle("active", playerSlowMs > 0);
+  const si = document.getElementById("silence-overlay");
+  if (si) si.classList.toggle("active", playerSilenceMs > 0);
+}
+
+function spawnSpellToCameraFx(kind, r, c) {
+  const fx = document.getElementById("fx-layer");
+  if (!fx) return;
+  const rc = getCellRect(r, c);
+  const sx = rc.x + rc.w / 2, sy = rc.y + rc.h / 2;
+  const gridW = cellSize * COLS + cellGap * (COLS - 1);
+  const gridH = cellSize * ROWS + cellGap * (ROWS - 1);
+  const tx = gridW / 2, ty = gridH / 2;
+
+  const el = document.createElement("div");
+  el.className = "spell-cam-proj";
+  el.style.left = sx + "px";
+  el.style.top = sy + "px";
+
+  let flashColor = "rgba(255,255,255,0.55)";
+  let endScale = 4.2;
+  let ringColor = "#fde047";
+
+  if (kind === "flame") {
+    flashColor = "rgba(251,146,60,0.72)";
+    ringColor = "#f97316";
+    endScale = 4.6;
+    el.innerHTML = `<svg viewBox="0 0 96 96" width="92" height="92" style="filter:drop-shadow(0 0 18px #ef4444) drop-shadow(0 0 32px #fde047);">
+      <defs><radialGradient id="fg1" cx="50%" cy="58%" r="52%"><stop offset="0%" stop-color="#fffef0"/><stop offset="42%" stop-color="#fde047"/><stop offset="76%" stop-color="#f97316"/><stop offset="100%" stop-color="#dc2626"/></radialGradient></defs>
+      <path d="M48 6 C66 26 78 46 72 68 C68 82 56 90 48 90 C36 90 24 80 24 64 C24 48 34 36 38 26 C32 38 34 46 40 48 C36 32 42 16 48 6 Z" fill="url(#fg1)"/>
+      <circle cx="48" cy="64" r="14" fill="#fff7ed" opacity="0.85"/>
+    </svg>`;
+  } else if (kind === "arcane") {
+    flashColor = "rgba(56,189,248,0.72)";
+    ringColor = "#38bdf8";
+    endScale = 4.4;
+    el.innerHTML = `<svg viewBox="0 0 96 96" width="90" height="90" style="filter:drop-shadow(0 0 18px #38bdf8) drop-shadow(0 0 34px #e0f2fe);">
+      <circle cx="48" cy="48" r="36" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-dasharray="10 6"/>
+      <polygon points="48,6 62,34 90,48 62,62 48,90 34,62 6,48 34,34" fill="#0284c7" stroke="#e0f2fe" stroke-width="3.5"/>
+      <polygon points="48,22 74,48 48,74 22,48" fill="#7dd3fc" opacity="0.82"/>
+      <circle cx="48" cy="48" r="13" fill="#ffffff"/>
+    </svg>`;
+  } else if (kind === "curse") {
+    flashColor = "rgba(192,132,252,0.58)";
+    ringColor = "#e879f9";
+    endScale = 3.9;
+    el.innerHTML = `<svg viewBox="0 0 72 96" width="64" height="84" style="filter:drop-shadow(0 0 16px #c084fc);">
+      <rect x="8" y="6" width="56" height="84" rx="8" fill="rgba(126,34,206,0.92)" stroke="#fde047" stroke-width="3.5"/>
+      <text x="36" y="58" font-size="28" font-weight="900" fill="#fef08a" text-anchor="middle">封</text>
+    </svg>`;
+  } else if (kind === "frost") {
+    flashColor = "rgba(125,211,252,0.70)";
+    ringColor = "#67e8f9";
+    endScale = 4.5;
+    el.innerHTML = `<svg viewBox="0 0 96 96" width="90" height="90" style="filter:drop-shadow(0 0 18px #38bdf8) drop-shadow(0 0 28px #cffafe);">
+      <polygon points="48,4 58,38 92,48 58,58 48,92 38,58 4,48 38,38" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+      <polygon points="48,16 80,48 48,80 16,48" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+      <circle cx="48" cy="48" r="10" fill="#ffffff"/>
+    </svg>`;
+  }
+
+  fx.appendChild(el);
+  if (el.animate) {
+    el.animate([
+      { transform: "translate(0px, 0px) scale(0.28) rotate(0deg)", opacity: 0.85 },
+      { transform: `translate(${(tx - sx) * 0.42}px, ${(ty - sy) * 0.42 - 26}px) scale(1.45) rotate(140deg)`, opacity: 1, offset: 0.44 },
+      { transform: `translate(${tx - sx}px, ${ty - sy}px) scale(${endScale}) rotate(260deg)`, opacity: 0.98 }
+    ], { duration: 480, easing: "cubic-bezier(0.22, 0.04, 0.75, 0.16)", fill: "forwards" });
+  }
+  triggerShake(kind === "flame" || kind === "arcane");
+
+  setTimeout(() => {
+    el.remove();
+    const fl = document.createElement("div");
+    fl.className = "spell-cam-flash";
+    fl.style.background = `radial-gradient(circle, ${flashColor} 0%, rgba(0,0,0,0) 76%)`;
+    fx.appendChild(fl);
+    setTimeout(() => fl.remove(), 520);
+
+    const ring = document.createElement("div");
+    ring.className = "boss-slam-crater";
+    ring.style.cssText = `left:${tx}px;top:${ty}px;width:${Math.round(cellSize * 2.2)}px;height:${Math.round(cellSize * 2.2)}px;border-color:${ringColor};`;
+    fx.appendChild(ring);
+    setTimeout(() => ring.remove(), 680);
+
+    // Flying sparks on impact
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const dist = cellSize * (1.1 + Math.random() * 1.25);
+      const sp = document.createElement("div");
+      sp.className = "fx-chip";
+      sp.style.cssText = `left:${tx}px;top:${ty}px;width:6px;height:6px;border-radius:50%;background:${ringColor};box-shadow:0 0 10px ${ringColor};`;
+      sp.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(1) + "px");
+      sp.style.setProperty("--dy", (Math.sin(ang) * dist).toFixed(1) + "px");
+      fx.appendChild(sp);
+      setTimeout(() => sp.remove(), 560);
+    }
+  }, 465);
+}
+
 function clearPlayerDebuffs() {
   playerBurnMs = 0; playerBurnTick = 0;
   playerPoisonMs = 0; playerPoisonTick = 0;
   playerSilenceMs = 0; playerSlowMs = 0;
+  updateDebuffOverlays();
 }
 function clearPlayerStun() {
   playerStunMs = 0;
@@ -4385,10 +4697,27 @@ function executeBossLeap(br, bc, m, stats) {
     const newOnly = newCells.filter(([r, c]) => !oldSet.has(`${r}_${c}`));
     const displaced = newOnly.map(([r, c]) => grid[r]?.[c] || createEmptyTile());
 
-    oldOnly.forEach(([r, c], idx) => {
-      const tile = displaced[idx] || createEmptyTile();
-      grid[r][c] = tile;
-      if (tile.type !== "empty") spawnBurst(r, c, "portal-blue", 0.78);
+    // Restore any loot that was previously hidden under the boss
+    const prevHidden = m._hiddenLootCells || [];
+    m._hiddenLootCells = [];
+    oldOnly.forEach(([r, c]) => {
+      grid[r][c] = createEmptyTile();
+    });
+    for (const h of prevHidden) {
+      if (grid[h.r]?.[h.c]?.type === "empty") {
+        grid[h.r][h.c] = h.tile;
+        spawnBurst(h.r, h.c, "portal-blue", 0.72);
+      }
+    }
+    // Smash veins on landing, hide loot temporarily
+    newOnly.forEach(([r, c]) => {
+      const nt = grid[r]?.[c];
+      if (!nt || nt.type === "empty") return;
+      if (nt.type === "vein") {
+        breakTile(r, c, 1.0, nt.lockedGroupSize || 1, true, true);
+      } else if (nt.type === "loot" || nt.type === "chest" || nt.type === "portal" || nt.type === "dynamite") {
+        m._hiddenLootCells.push({ r, c, tile: nt });
+      }
     });
     grid[tr][tc] = m;
     grid[tr][tc + 1] = { type: "monster", isBossPart: true, anchorRow: tr, anchorCol: tc, id: m.id };
@@ -5161,12 +5490,24 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
   const theme = FLOOR_THEMES[Math.max(0, Math.min(FLOOR_THEMES.length - 1, currentFloorIdx))];
   const mRate = inDungeon ? (dungeonFloor === 3 ? 0.09 : 0.16) : theme.monsterRate;
   if (!inDungeon && !hasWildMiniBossOnGrid() && Math.random() < WILD_MINIBOSS_SPAWN_RATE) {
-    grid[r][c] = createMonsterTile(currentFloorIdx, null, null, true);
-    spawnBurst(r, c, "merge-elite", 1.5); spawnFloatText(r, c, "小BOSS現身！", "crit"); return;
+    const mb = createMonsterTile(currentFloorIdx, null, null, true);
+    if (Math.random() < 0.35 && trySpawn2x2Monster(r, c, mb)) {
+      setTicker("💥 巨型 2×2 小 BOSS 撞破四格礦脈現身（強度+100%）！");
+    } else {
+      grid[r][c] = mb;
+      spawnBurst(r, c, "merge-elite", 1.5); spawnFloatText(r, c, "小BOSS現身！", "crit");
+    }
+    return;
   }
   if (Math.random() < mRate && countActiveEnemiesAll() < 12) {
-    grid[r][c] = createMonsterTile(currentFloorIdx);
-    spawnBurst(r, c, "monster", 1.15); spawnFloatText(r, c, "發現怪物！", "hurt"); return;
+    const mon = createMonsterTile(currentFloorIdx);
+    if (mon.tier === "elite" && Math.random() < 0.28 && trySpawn2x2Monster(r, c, mon)) {
+      setTicker("💥 巨型 2×2 菁英怪撞破四格礦脈現身（強度+100%）！");
+    } else {
+      grid[r][c] = mon;
+      spawnBurst(r, c, "monster", 1.15); spawnFloatText(r, c, "發現怪物！", "hurt");
+    }
+    return;
   }
   if (Math.random() < 0.06 && !hasGoblinThiefOnGrid()) {
     grid[r][c] = createGoblinThiefTile(currentFloorIdx);
@@ -5222,6 +5563,12 @@ function handleEnemyKilled(r, c, t) {
   if (isBoss) {
     const _bw = t.w || 2, _bh = t.h || 2;
     for (let rr = r; rr < r + _bh; rr++) for (let cc = c; cc < c + _bw; cc++) if (grid[rr]?.[cc]) grid[rr][cc] = createEmptyTile();
+    if (t._hiddenLootCells && t._hiddenLootCells.length) {
+      for (const h of t._hiddenLootCells) {
+        if (grid[h.r]?.[h.c]?.type === "empty") grid[h.r][h.c] = h.tile;
+      }
+      t._hiddenLootCells = [];
+    }
     if (t.isWorldBoss) {
       if (!state.worldBossCleared) state.worldBossCleared = {};
       state.worldBossCleared[t.worldBossFloorIdx] = true;
@@ -5576,6 +5923,14 @@ function spawnThiefTrailFx(path) {
     dot.style.cssText = `left:${px}px;top:${py}px;width:${sz}px;height:${sz}px;animation-delay:${i * 55}ms;`;
     fx.appendChild(dot);
     setTimeout(() => dot.remove(), 950 + i * 55);
+    if (i < pts.length - 1) {
+      const ghost = document.createElement("div");
+      ghost.className = "thief-afterimage";
+      ghost.style.cssText = `left:${px - cellSize / 2}px;top:${py - cellSize / 2}px;width:${cellSize}px;height:${cellSize}px;animation-delay:${i * 45}ms;`;
+      ghost.innerHTML = renderMonsterSVG("thief", "rare", false);
+      fx.appendChild(ghost);
+      setTimeout(() => ghost.remove(), 620 + i * 45);
+    }
   });
 }
 
@@ -5657,7 +6012,7 @@ function findThiefPath(sr, sc, maxSteps = 4) {
     }
   }
 
-  if (bestLoot) return bestLoot.path;
+  // Always prefer random wandering so the thief is unpredictable
   if (!allReachable.length) return null;
   // Prefer moving further (up to 4 tiles) when wandering
   const farthest = allReachable.filter(x => x.path.length - 1 >= Math.min(2, maxSteps));
@@ -5734,6 +6089,7 @@ function gameTick() {
   }
   if (playerSilenceMs > 0) playerSilenceMs = Math.max(0, playerSilenceMs - dt * 1000);
   if (playerSlowMs > 0) playerSlowMs = Math.max(0, playerSlowMs - dt * 1000);
+  updateDebuffOverlays();
   if (playerBurnMs > 0) {
     playerBurnMs = Math.max(0, playerBurnMs - dt * 1000);
     playerBurnTick += dt;
@@ -5823,21 +6179,28 @@ function gameTick() {
         const baseM = MONSTERS[m.monsterId];
         const arch = baseM ? baseM.archetype : null;
         if (arch === "mage") {
+          spawnSpellToCameraFx("arcane", e.row, e.col);
           const res = applyIncomingDamage(m.atk * 1.45 - stats.def, 8, e.row, e.col, m, "奧術重擊", true);
           if (!res.parried) AudioEngine.playBossThunder();
         } else if (arch === "flameMage") {
+          spawnSpellToCameraFx("flame", e.row, e.col);
           const res = applyIncomingDamage(m.atk * 1.05 - stats.def, 7, e.row, e.col, m, "烈焰術", true);
           playerBurnMs = Math.max(playerBurnMs, 4000);
+          updateDebuffOverlays();
           setTicker(`🔥 ${m.name} 施放「烈焰術」，你陷入 4 秒燃燒！`);
           if (!res.parried) AudioEngine.playFlameCharge();
         } else if (arch === "curser") {
+          spawnSpellToCameraFx("curse", e.row, e.col);
           const res = applyIncomingDamage(m.atk - stats.def, 6, e.row, e.col, m, "封魔詛咒", true);
           playerSilenceMs = Math.max(playerSilenceMs, 3000); autoTarget = null;
+          updateDebuffOverlays();
           setTicker(`🚫 ${m.name} 施放「封魔詛咒」，3 秒內無法使用技能！`);
           if (!res.parried) AudioEngine.playHurt();
         } else if (arch === "slower") {
+          spawnSpellToCameraFx("frost", e.row, e.col);
           const res = applyIncomingDamage(m.atk - stats.def, 6, e.row, e.col, m, "遲緩術", true);
           playerSlowMs = Math.max(playerSlowMs, 4000);
+          updateDebuffOverlays();
           setTicker(`❄️ ${m.name} 施放「遲緩術」，4 秒內攻擊速度大幅減緩！`);
           if (!res.parried) AudioEngine.playHurt();
         } else {
@@ -6587,7 +6950,7 @@ function openBagModal(tab = "all") {
       const sellActionHtml = inGame
         ? ""
         : `<button class="btn-secondary" onclick="sellEquip('${eq.uid}',false,'${tab}')">出售</button>`;
-      detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name}</div><div class="inv-detail-sub">${RARITIES[eq.rarity]?.name || ""}・${ITEM_TYPES[slotToType(eq.slot)]}・${renderEquipReqLvHTML(eq)}・${formatEquipStats(eq)}</div>${inGame ? "" : `<div class="inv-detail-sub" style="color:#fde047;">出售價格：💰 ${calcEquipSellPrice(eq)}</div>`}</div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipBtns}${sellActionHtml}</div>`;
+      detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name}${state.level < getEquipTierReqLv(eq) ? ` <span style="color:#f87171;font-size:12px;font-weight:900;margin-left:4px;">Lv.${getEquipTierReqLv(eq)}</span>` : ""}</div><div class="inv-detail-sub">${RARITIES[eq.rarity]?.name || ""}・${ITEM_TYPES[slotToType(eq.slot)]}・${renderEquipReqLvHTML(eq)}・${formatEquipStats(eq)}</div>${inGame ? "" : `<div class="inv-detail-sub" style="color:#fde047;">出售價格：💰 ${calcEquipSellPrice(eq)}</div>`}</div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipBtns}${sellActionHtml}</div>`;
     } else if (sel.kind === "potion") {
       const p = sel.potion;
       detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${p.rarity}">${renderPotionSVG(p.id, 36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${p.rarity}">${p.name} ×${sel.qty}</div><div class="inv-detail-sub">立即恢復 40% 生命（${getPotionHealAmount()} HP・上限 ${POTION_MAX_CARRY} 瓶）</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="usePotionFromBag('${p.id}','${tab}')">使用 1 瓶</button></div>`;

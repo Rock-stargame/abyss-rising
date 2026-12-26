@@ -7,6 +7,17 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="mobile-web-app-capable" content="yes" />
 <title>深淵掘起 - Abyss Rising</title>
+<meta name="description" content="一起從深淵掘起吧" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="深淵掘起 - Abyss Rising" />
+<meta property="og:description" content="一起從深淵掘起吧" />
+<meta property="og:url" content="https://rock-stargame.github.io/abyss-rising/" />
+<meta property="og:image" content="https://i.ibb.co/TBWDVRtS/LOGO.png" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="深淵掘起 - Abyss Rising" />
+<meta name="twitter:description" content="一起從深淵掘起吧" />
+<meta name="twitter:image" content="https://i.ibb.co/TBWDVRtS/LOGO.png" />
+
 <style>
   :root {
     --bg-dark: #140f0c;
@@ -714,6 +725,23 @@
     60% { transform: translate(6px, 4px); }
     80% { transform: translate(-3px, 2px); }
   }
+
+  #mine-frame.dot-burn-flash { box-shadow: 0 0 28px 6px rgba(239, 68, 68, 0.85), inset 0 0 24px rgba(249, 115, 22, 0.55) !important; border-color: #f97316 !important; }
+  #mine-frame.dot-poison-flash { box-shadow: 0 0 28px 6px rgba(34, 197, 94, 0.85), inset 0 0 24px rgba(74, 222, 128, 0.50) !important; border-color: #4ade80 !important; }
+  .dot-big-num {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    font-size: 44px; font-weight: 900; pointer-events: none; z-index: 35;
+    text-shadow: 0 3px 0 #000, 0 0 18px currentColor;
+    animation: dotBigPop 0.78s ease-out forwards;
+  }
+  .dot-big-num.burn { color: #ef4444; }
+  .dot-big-num.poison { color: #4ade80; }
+  @keyframes dotBigPop {
+    0% { opacity: 0; transform: translate(-50%, -40%) scale(0.6); }
+    18% { opacity: 1; transform: translate(-50%, -50%) scale(1.18); }
+    100% { opacity: 0; transform: translate(-50%, -88%) scale(0.95); }
+  }
+
   #mine-frame.heal-flash { box-shadow: 0 0 28px rgba(74, 222, 128, 0.72), 0 10px 26px rgba(0, 0, 0, 0.65); }
 
   #aura-rage-layer { position: absolute; inset: -7px; border-radius: 22px; pointer-events: none; z-index: 0; opacity: 0; transition: opacity 0.35s ease; }
@@ -1847,11 +1875,11 @@
   @keyframes ashRise { 0% { transform: translateY(105vh) translateX(0); opacity: 0; } 15% { opacity: 0.8; } 85% { opacity: 0.5; } 100% { transform: translateY(-10vh) translateX(var(--dx,30px)); opacity: 0; } }
 
   #toast {
-    position: fixed; left: 50%; bottom: 68px; transform: translateX(-50%); z-index: 90;
-    padding: 8px 18px; border-radius: 999px; background: rgba(22,16,11,0.95);
-    border: 1.5px solid #d4a644; color: #fff2c6; font-size: 12.5px; font-weight: 800;
-    box-shadow: 0 8px 22px rgba(0,0,0,0.65); pointer-events: none;
-    white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+    position: fixed; left: 12px; bottom: 14px; transform: none; z-index: 90;
+    padding: 7px 14px; border-radius: 12px; background: rgba(22,16,11,0.94);
+    border: 1.5px solid #d4a644; color: #fff2c6; font-size: 12px; font-weight: 800;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.72); pointer-events: none;
+    white-space: nowrap; max-width: calc(100vw - 120px); overflow: hidden; text-overflow: ellipsis;
   }
   #boot-error { position: fixed; inset: 0; z-index: 99; background: #140f0c; color: #fca5a5; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 
@@ -5281,7 +5309,7 @@ function handleEnemyKilled(r, c, t) {
       if (placeLootOrFallbackToBag(r, c, lt)) queueHolyDropFx(lt, r, c);
     }
     }
-  if (inDungeon && dungeonFloor === 3 && isBoss && !dungeonPortalSpawned && !hasPortalOnGrid("exit")) {
+  if (inDungeon && isBoss && !t.isWorldBoss && !hasPortalOnGrid("exit")) {
     dungeonPortalSpawned = true; grid[r][c] = createPortalTile("exit");
     spawnBurst(r, c, "portal-blue", 1.8); setTicker("🔵 BOSS 已擊敗！出現返回採礦區的藍色傳送門！");
   }
@@ -5670,6 +5698,27 @@ function stepGoblinThief(r, c, m, dt) {
   return true;
 }
 
+
+function triggerDotTickFx(kind, dmg) {
+  const mf = document.getElementById("mine-frame");
+  if (mf) {
+    const cls = kind === "poison" ? "dot-poison-flash" : "dot-burn-flash";
+    mf.classList.remove("dot-burn-flash", "dot-poison-flash");
+    void mf.offsetWidth;
+    mf.classList.add(cls);
+    setTimeout(() => mf.classList.remove(cls), 260);
+  }
+  const fx = document.getElementById("fx-layer");
+  if (fx) {
+    const el = document.createElement("div");
+    el.className = "dot-big-num " + kind;
+    el.textContent = `-${dmg}`;
+    fx.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+  AudioEngine.playHurt();
+}
+
 function gameTick() {
   const now = performance.now();
   const dt = Math.min(0.15, Math.max(0, (now - lastTickMs) / 1000)); lastTickMs = now;
@@ -5692,8 +5741,8 @@ function gameTick() {
       playerBurnTick = 0;
       const bDmg = Math.max(2, Math.round(state.maxHp * 0.03));
       state.hp = Math.max(0, state.hp - bDmg);
+      triggerDotTickFx("burn", bDmg);
       updateHUD(); updateRageAndHpAuras();
-      showToast(`🔥 燃燒持續扣血 -${bDmg}`);
       if (state.hp <= 0) { triggerPlayerDeath(); return; }
     }
   }
@@ -5704,8 +5753,8 @@ function gameTick() {
       playerPoisonTick = 0;
       const pDmg = Math.max(2, Math.round(state.maxHp * 0.035));
       state.hp = Math.max(0, state.hp - pDmg);
+      triggerDotTickFx("poison", pDmg);
       updateHUD(); updateRageAndHpAuras();
-      showToast(`☠️ 中毒持續扣血 -${pDmg}`);
       if (state.hp <= 0) { triggerPlayerDeath(); return; }
     }
   }
@@ -6447,7 +6496,7 @@ function openEquipSelectModal(wearSlot) {
   const gridHtml = cands.map(eq => renderSlotButtonHTML({ kind: "equip", equip: eq }, eq.uid === selectedEquipCandUid, `selectedEquipCandUid='${eq.uid}';openEquipSelectModal('${wearSlot}')`)).join("") + padEmptySlotsHtml(cands.length, Math.max(5, Math.ceil(cands.length / 5) * 5));
   const detailHtml = !selEq
     ? `<div class="inv-detail-empty">背包內無可裝備的「${ITEM_TYPES[reqType]}」。</div>`
-    : `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${selEq.rarity}">${selEq.name}</div><div class="inv-detail-sub">${RARITIES[selEq.rarity]?.name || ""}・${ITEM_TYPES[reqType]}・${renderEquipReqLvHTML(selEq)}・${formatEquipStats(selEq)}</div></div></div>
+    : `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${selEq.rarity}">${selEq.name}${state.level < getEquipTierReqLv(selEq) ? ` <span style="color:#f87171;font-size:11px;font-weight:900;">(需Lv.${getEquipTierReqLv(selEq)})</span>` : ""}</div><div class="inv-detail-sub">${RARITIES[selEq.rarity]?.name || ""}・${ITEM_TYPES[reqType]}・${renderEquipReqLvHTML(selEq)}・${formatEquipStats(selEq)}</div></div></div>
       ${renderEquipCompareHTML(selEq, wearSlot)}
       <div class="inv-detail-actions"><button class="btn-primary" onclick="equipItem('${selEq.uid}','${wearSlot}')">穿戴此裝備</button></div>`;
   const curBar = cur ? `<div class="inv-detail-panel" style="border-color:${RARITIES[cur.rarity]?.color || "#6b4e34"};"><div class="inv-detail-top"><div class="inv-detail-icon r-border-${cur.rarity}">${renderEquipIconHTML(cur, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${cur.rarity}">[穿戴中] ${cur.name}</div><div class="inv-detail-sub">${renderEquipReqLvHTML(cur)}・${formatEquipStats(cur)}</div></div><button class="btn-secondary" onclick="unequipSlot('${wearSlot}')">卸下</button></div></div>` : "";

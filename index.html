@@ -834,6 +834,7 @@
   #ground-flame-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
   #linked-glow-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
   #boss-overlay-layer { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
+  #boss-overlay-layer * { pointer-events: none; }
   #linked-badge-layer { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
   #swipe-svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; }
   #fx-layer { position: absolute; inset: 0; z-index: 16; pointer-events: none; overflow: visible; }
@@ -1407,8 +1408,9 @@
   .modal-head { padding: 11px 14px; background: rgba(0,0,0,0.34); border-bottom: 1.5px solid #453222; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .modal-title { margin: 0; font-size: 15.5px; font-weight: 900; color: #ffe69c; }
   .modal-close { width: 30px; height: 30px; border-radius: 10px; background: rgba(255,255,255,0.08); border: 1px solid #624732; color: #f3e4d0; font-size: 16px; font-weight: 900; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .modal-tabs { display: flex; gap: 5px; padding: 8px 10px 0; background: rgba(0,0,0,0.22); border-bottom: 1px solid #3c2c1f; }
-  .modal-tab { position: relative; flex: 1; padding: 7px 3px; font-size: 12px; font-weight: 800; color: #baa28b; border-radius: 10px 10px 0 0; border: 1px solid transparent; border-bottom: none; white-space: nowrap; }
+  .modal-tabs { display: flex; gap: 5px; padding: 8px 10px 0; background: rgba(0,0,0,0.22); border-bottom: 1px solid #3c2c1f; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .modal-tabs::-webkit-scrollbar { display: none; }
+  .modal-tab { position: relative; flex: 1 0 auto; min-width: 58px; padding: 7px 8px; font-size: 12px; font-weight: 800; color: #baa28b; border-radius: 10px 10px 0 0; border: 1px solid transparent; border-bottom: none; white-space: nowrap; }
   .modal-tab.active { color: #ffe99e; background: rgba(43, 31, 22, 0.94); border-color: #6b4e34; }
   .modal-body { padding: 11px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; }
   .modal-body > * { flex-shrink: 0; }
@@ -2195,6 +2197,7 @@
       </div>
     </div>
 
+
     <div id="entry-hero-stage" role="button" tabindex="0" aria-label="點擊查看角色裝備與技能" onclick="openCharModal('equip')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCharModal('equip');}">
       <div class="hero-ground-shadow"></div>
       <img id="lobby-hero-img" alt="冒險者" />
@@ -2275,7 +2278,7 @@
       <div class="hud-icon-row">
         <button class="hud-icon-btn" id="hud-bag-btn" onclick="openBagModal('all')" aria-label="背包">
           <img id="hud-bag-img" alt="背包" />
-          <span class="hud-bag-cap" id="hud-bag-cap">0/20</span>
+          <span class="hud-bag-cap" id="hud-bag-cap">0/25</span>
           <span class="notif-badge hidden" id="hud-bag-badge">0</span>
         </button>
         <button class="hud-icon-btn" id="hud-village-btn" onclick="returnToLobby()" aria-label="村莊">
@@ -2417,7 +2420,7 @@ const START_LEVEL = 1;
 const ROWS = 8;
 const COLS = 5;
 
-const BAG_MAX_SLOTS = 20;
+const BAG_MAX_SLOTS = 25;
 const WAREHOUSE_MAX_SLOTS = 40;
 const POTION_MAX_CARRY = 10;
 const POTION_HEAL_PCT = 0.40;
@@ -2452,7 +2455,7 @@ const PUSH_UP_GUARD_MS = 450;
 
 const VEIN_NO_DROP_RATE_BASE = 0.50;
 const VEIN_DYNAMITE_DROP_RATE = 0.025;
-const ITEM_DROP_RATE_MULT = 0.80;
+const ITEM_DROP_RATE_MULT = 0.45;
 const ITEM_QUALITY_MULT = 0.70;
 const ELITE_MINIBOSS_EQUIP_DROP_MULT = 1.20;
 const MONSTER_STRENGTH_MULT = 1.50;
@@ -2679,8 +2682,8 @@ const EQUIP_TIER_IMAGES = {
 };
 
 
-const EQUIP_TIER_REQ_LV = { 1: 1, 2: 6, 3: 12, 4: 20, 5: 30 };
-const EQUIP_TIER_BASE_LV = { 1: 3, 2: 8, 3: 14, 4: 22, 5: 32 };
+const EQUIP_TIER_REQ_LV = { 1: 1, 2: 11, 3: 21, 4: 31, 5: 41 };
+const EQUIP_TIER_BASE_LV = { 1: 5, 2: 15, 3: 25, 4: 35, 5: 45 };
 function getEquipTierReqLv(eqOrTier) {
   const tier = typeof eqOrTier === "number" ? eqOrTier : (eqOrTier?.stage || getEquipTierForLevel(eqOrTier?.level || 1));
   return EQUIP_TIER_REQ_LV[Math.max(1, Math.min(5, tier))] || 1;
@@ -2698,10 +2701,10 @@ function renderEquipReqLvHTML(eq, prefix = "需 Lv.") {
 
 function getEquipTierForLevel(level) {
   const lv = Math.max(1, Number(level) || 1);
-  if (lv <= 4) return 1;
-  if (lv <= 9) return 2;
-  if (lv <= 14) return 3;
-  if (lv <= 19) return 4;
+  if (lv <= 10) return 1;
+  if (lv <= 20) return 2;
+  if (lv <= 30) return 3;
+  if (lv <= 40) return 4;
   return 5;
 }
 
@@ -2806,7 +2809,7 @@ function normalizeRage(v) {
   return Number.isFinite(n) ? Math.max(0, Math.min(MAX_RAGE, Math.round(n))) : 0;
 }
 function getNormalizedRage() { state.rage = normalizeRage(state.rage); return state.rage; }
-function calcExpNeed(lv) { return Math.round(80 * Math.pow(lv, 1.38)); }
+function calcExpNeed(lv) { return Math.round(105 * Math.pow(lv, 1.58)); }
 
 function defaultState() {
   const lv = START_LEVEL;
@@ -2883,6 +2886,7 @@ function loadState() {
     state.skillScrolls = Object.assign({ cyclone: 0, ichimonji: 0, parry: 0 }, parsed.skillScrolls || {});
     state.unlockedSkills = Object.assign({ cyclone: false, ichimonji: false, parry: false }, parsed.unlockedSkills || {});
     state.purchasedSkillScrolls = Object.assign({ cyclone: false, ichimonji: false, parry: false }, parsed.purchasedSkillScrolls || {});
+    state.pickaxeLv = Math.max(1, Math.min(5, Math.round(Number(state.pickaxeLv) || 1)));
     state.mineBgmStyle = "lofi";
     state.lobbyBgmStyle = "campfire";
     let boosted = false;
@@ -2907,26 +2911,103 @@ function resetDemoSave() {
   showToast("已重設存檔並回到 Lv.1 起始狀態！");
 }
 
+function openTestResetModal() {
+  showModal("🧪 測試版進度與重置", `
+    <div style="font-size:12px;color:#e6cfa8;line-height:1.6;">選擇要快速套用的測試等級與資源進度，或完全重置存檔回到 Lv.1 起始狀態。</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+      <button class="btn-demo" onclick="applyTestPreset(12)">🚀 套用 Lv.12 進度</button>
+      <button class="btn-demo" onclick="applyTestPreset(22)">🚀 套用 Lv.22 進度</button>
+      <button class="btn-demo" onclick="applyTestPreset(32)">🚀 套用 Lv.32 進度</button>
+      <button class="btn-demo" onclick="applyTestPreset(42)">🚀 套用 Lv.42 進度</button>
+    </div>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid #4e3928;display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn-secondary" onclick="closeModal()">關閉</button>
+      <button class="btn-danger" onclick="resetDemoSave()">🔄 完全重置 (Lv.1)</button>
+    </div>
+  `);
+}
+
+function applyTestPreset(lv) {
+  closeModal(true);
+  state = defaultState();
+  state.level = lv;
+  state.exp = 0;
+  state.expNeed = calcExpNeed(lv);
+  state.gold = lv * 5000;
+  state.pickaxeLv = lv >= 42 ? 5 : lv >= 32 ? 4 : lv >= 22 ? 3 : 2;
+  state.unlockedSkills = { cyclone: lv >= 5, ichimonji: lv >= 10, parry: lv >= 15 };
+  state.purchasedSkillScrolls = { cyclone: lv >= 5, ichimonji: lv >= 10, parry: lv >= 15 };
+  const floorUnlockIdx = Math.min(FLOOR_THEMES.length - 1, Math.floor((lv - 1) / 6));
+  state.maxDepth = FLOOR_THEMES[floorUnlockIdx].startDepth;
+  for (let i = 0; i < floorUnlockIdx; i++) state.floorProgress[i] = 100;
+  state.ores = { dirt: 50, stone: 50, copper: 50, iron: 50, silver: 40, gold: 40, blood: 30, mithril: 30, diamond: 20 };
+  state.ingots = { copperIngot: 30, ironIngot: 30, silverIngot: 25, goldIngot: 25, bloodIngot: 20, mithrilIngot: 20 };
+  state.potions = { small: 5, med: 5, large: 0 };
+  const tierRarity = lv >= 42 ? "ancient" : lv >= 32 ? "legendary" : lv >= 22 ? "epic" : "rare";
+  state.equipped.weapon = createEquipmentItem("weapon", lv, tierRarity);
+  state.equipped.armor = createEquipmentItem("armor", lv, tierRarity);
+  state.equipped.helmet = createEquipmentItem("helmet", lv, "rare");
+  state.bagEquip = [
+    createEquipmentItem("weapon", Math.min(50, lv + 1), "epic"),
+    createEquipmentItem("armor", Math.min(50, lv + 10), "legendary")
+  ];
+  const st = getHeroStats();
+  state.maxHp = st.maxHp;
+  state.hp = st.maxHp;
+  saveState();
+  if (inGame) returnToLobby(); else renderLobby();
+  showToast(`🧪 已套用 Lv.${lv} 測試進度！`);
+}
+
 function hasSkill(key) {
   return !!(state.unlockedSkills && state.unlockedSkills[key]);
 }
 function getSkillScrollCount(key) {
   return (state.skillScrolls && state.skillScrolls[key]) || 0;
 }
+function countBagTabUsedSlots(tab = "equip") {
+  if (tab === "equip") return state.bagEquip.length;
+  if (tab === "relics" || tab === "relic") return state.relics.length;
+  if (tab === "ores" || tab === "ore" || tab === "ingot") {
+    const oreTypes = Object.values(state.ores || {}).filter(c => c > 0).length;
+    const ingotTypes = Object.values(state.ingots || {}).filter(c => c > 0).length;
+    return oreTypes + ingotTypes;
+  }
+  if (tab === "props" || tab === "items" || tab === "potion" || tab === "scroll") {
+    const potTypes = Object.values(state.potions || {}).filter(c => c > 0).length;
+    const scrollTypes = Object.values(state.skillScrolls || {}).filter(c => c > 0).length;
+    return potTypes + scrollTypes;
+  }
+  return state.bagEquip.length;
+}
 function countBagUsedSlots() {
-  const scrollTypes = Object.values(state.skillScrolls || {}).filter(c => c > 0).length;
-  return state.bagEquip.length + state.relics.length + scrollTypes;
+  return countBagTabUsedSlots("equip");
 }
 function countWarehouseUsedSlots() {
   const potTypes = Object.values(state.warehousePotions).filter(c => c > 0).length;
   return state.warehouseEquip.length + state.warehouseRelics.length + potTypes;
 }
-function canAddToBag(kind = "equip", potionId = null) {
+function canAddToBag(kind = "equip", itemId = null) {
+  if (kind === "equip") return countBagTabUsedSlots("equip") < BAG_MAX_SLOTS;
+  if (kind === "relic" || kind === "relics") return countBagTabUsedSlots("relics") < BAG_MAX_SLOTS;
+  if (kind === "ore") {
+    if (itemId && (state.ores[itemId] || 0) > 0) return true;
+    return countBagTabUsedSlots("ores") < BAG_MAX_SLOTS;
+  }
+  if (kind === "ingot") {
+    if (itemId && (state.ingots[itemId] || 0) > 0) return true;
+    return countBagTabUsedSlots("ores") < BAG_MAX_SLOTS;
+  }
   if (kind === "potion") {
     if (getTotalBagPotions() >= POTION_MAX_CARRY) return false;
-    if (potionId && (state.potions[potionId] || 0) > 0) return true;
+    if (itemId && (state.potions[itemId] || 0) > 0) return true;
+    return countBagTabUsedSlots("props") < BAG_MAX_SLOTS;
   }
-  return countBagUsedSlots() < BAG_MAX_SLOTS;
+  if (kind === "scroll") {
+    if (itemId && getSkillScrollCount(itemId) > 0) return true;
+    return countBagTabUsedSlots("props") < BAG_MAX_SLOTS;
+  }
+  return countBagTabUsedSlots("equip") < BAG_MAX_SLOTS;
 }
 function canAddToWarehouse(kind = "equip", potionId = null) {
   if (kind === "potion" && potionId && (state.warehousePotions[potionId] || 0) > 0) return true;
@@ -3992,7 +4073,9 @@ function getRelicRepairCost(itemLevel) {
 }
 function createEquipmentItem(rawSlot, itemLevel, rarity, customName = null, bonusMult = 1.0) {
   const type = slotToType(rawSlot), r = RARITIES[rarity] || RARITIES.common;
-  const m = r.mult * (1 + (itemLevel - 1) * 0.22) * bonusMult;
+  const tier = getEquipTierForLevel(itemLevel);
+  const tierMult = [0, 1.0, 1.38, 1.85, 2.45, 3.20][tier] || 1.0;
+  const m = r.mult * tierMult * (1 + (itemLevel - 1) * 0.14) * bonusMult;
   const names = {
     weapon: ["礦刃","長劍","重斧","裂地戟","戰鎚"], helmet: ["礦帽","鐵盔","鋼冠","戰盔","聖冠"],
     armor: ["皮甲","鎖甲","胸甲","板甲","聖鎧"], gloves: ["皮套","護手","戰爪","臂甲","神拳"],
@@ -4058,7 +4141,7 @@ function createVeinTile(floorIdx, forcedLv = null) {
   const theme = FLOOR_THEMES[Math.max(0, Math.min(FLOOR_THEMES.length - 1, floorIdx))];
   const lv = forcedLv != null ? forcedLv : theme.veinLv[Math.floor(Math.random() * theme.veinLv.length)];
   const isSpecial = Math.random() < (inDungeon ? Math.min(0.22, theme.specialRate + 0.03) : theme.specialRate);
-  const baseHp = [0, 20, 42, 76, 130, 210][lv] || 24;
+  const baseHp = [0, 20, 48, 105, 195, 320][lv] || 24;
   const hp = Math.round(baseHp * (isSpecial ? 1.3 : 1));
   return { type: "vein", id: nextUid(), lv, hp, maxHp: hp, isSpecial, lockedGroupSize: 1, hasStairs: false, hasKey: false };
 }
@@ -4239,6 +4322,7 @@ function generateMineGrid(forceChest = false) {
   commitPendingChestRewardIfAny();
   resetPushUpVisuals();
   resetBossLeapState();
+  clearPlayerDebuffs();
   clearPlayerStun();
   clearParry();
   mergeSessionId++; mergeLock = false; chargeLock = false;
@@ -4688,20 +4772,22 @@ function executeBossLeap(br, bc, m, stats) {
       return;
     }
 
-    // Safely swap displaced tiles into the vacated cells so chests/keys/stairs/portals/items are never lost!
-    const oldCells = [[br,bc],[br,bc+1],[br+1,bc],[br+1,bc+1]];
-    const newCells = [[tr,tc],[tr,tc+1],[tr+1,tc],[tr+1,tc+1]];
+    const bwTiles = m.w || 2, bhTiles = m.h || 2;
+    const safeTr = Math.max(0, Math.min(ROWS - bhTiles, tr));
+    const safeTc = Math.max(0, Math.min(COLS - bwTiles, tc));
+    const oldCells = [];
+    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) oldCells.push([br + dr, bc + dc]);
+    const newCells = [];
+    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) newCells.push([safeTr + dr, safeTc + dc]);
     const oldSet = new Set(oldCells.map(([r, c]) => `${r}_${c}`));
     const newSet = new Set(newCells.map(([r, c]) => `${r}_${c}`));
     const oldOnly = oldCells.filter(([r, c]) => !newSet.has(`${r}_${c}`));
     const newOnly = newCells.filter(([r, c]) => !oldSet.has(`${r}_${c}`));
-    const displaced = newOnly.map(([r, c]) => grid[r]?.[c] || createEmptyTile());
 
-    // Restore any loot that was previously hidden under the boss
     const prevHidden = m._hiddenLootCells || [];
     m._hiddenLootCells = [];
     oldOnly.forEach(([r, c]) => {
-      grid[r][c] = createEmptyTile();
+      if (grid[r]?.[c]) grid[r][c] = createEmptyTile();
     });
     for (const h of prevHidden) {
       if (grid[h.r]?.[h.c]?.type === "empty") {
@@ -4709,20 +4795,26 @@ function executeBossLeap(br, bc, m, stats) {
         spawnBurst(h.r, h.c, "portal-blue", 0.72);
       }
     }
-    // Smash veins on landing, hide loot temporarily
+    // Smash all veins directly under the landing zone so they never get stuck
+    let smashedCount = 0;
     newOnly.forEach(([r, c]) => {
       const nt = grid[r]?.[c];
-      if (!nt || nt.type === "empty") return;
+      if (!nt || nt.type === "empty" || nt.id === m.id) return;
       if (nt.type === "vein") {
         breakTile(r, c, 1.0, nt.lockedGroupSize || 1, true, true);
-      } else if (nt.type === "loot" || nt.type === "chest" || nt.type === "portal" || nt.type === "dynamite") {
-        m._hiddenLootCells.push({ r, c, tile: nt });
+        smashedCount++;
+      }
+      const after = grid[r]?.[c];
+      if (after && after.id !== m.id && (after.type === "loot" || after.type === "chest" || after.type === "portal" || after.type === "dynamite")) {
+        m._hiddenLootCells.push({ r, c, tile: after });
       }
     });
-    grid[tr][tc] = m;
-    grid[tr][tc + 1] = { type: "monster", isBossPart: true, anchorRow: tr, anchorCol: tc, id: m.id };
-    grid[tr + 1][tc] = { type: "monster", isBossPart: true, anchorRow: tr, anchorCol: tc, id: m.id };
-    grid[tr + 1][tc + 1] = { type: "monster", isBossPart: true, anchorRow: tr, anchorCol: tc, id: m.id };
+    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) {
+      const rr = safeTr + dr, cc = safeTc + dc;
+      if (dr === 0 && dc === 0) grid[rr][cc] = m;
+      else grid[rr][cc] = { type: "monster", isBossPart: true, anchorRow: safeTr, anchorCol: safeTc, id: m.id };
+    }
+    if (smashedCount > 0) spawnFloatText(safeTr, safeTc, `撞碎 ${smashedCount} 礦脈！`, "crit", 0, -18);
 
     m.leapTelegraphed = false;
     m.leapTarget = null;
@@ -4743,6 +4835,7 @@ function executeBossLeap(br, bc, m, stats) {
     scheduleMergeCheck(550);
   }, 590));
 }
+
 
 function buildCrackSVG(pct) {
   if (pct >= 0.99) return "";
@@ -4805,7 +4898,7 @@ function buildTileInnerHTML(t) {
       return `<div class="portal-wrap">${tier === "elite" ? `<div class="portal-ring-outer"></div>` : tier === "abyss" ? `<div class="portal-ring-outer abyss"></div>` : ""}<div class="portal-oval tier-${tier}"></div><div class="portal-tier-tag ${tier}">${tName}Lv.${t.lv || dungeonLevel}</div></div>`;
     }
     if (t.kind === "exit") return `<div class="portal-wrap"><div class="portal-blue-ring"></div></div>`;
-    return `<div class="portal-wrap"><div class="stairs-wrap"><svg width="32" height="32" viewBox="0 0 36 36"><path d="M4 30 H12 V22 H20 V14 H28 V6 H32 V30 Z" fill="#fde047" stroke="#78350f" stroke-width="2"/></svg></div></div>`;
+    return `<div class="portal-wrap"><div class="stairs-wrap"><svg width="32" height="32" viewBox="0 0 36 36"><path d="M4 6 H10 V14 H18 V22 H26 V30 H4 Z" fill="#fde047" stroke="#78350f" stroke-width="2"/><path d="M22 8 L31 17 M31 17 L31 11 M31 17 L25 17" stroke="#fde047" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div></div>`;
   }
   return "";
 }
@@ -5522,7 +5615,7 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
     grid[r][c] = lt; spawnFloatText(r, c, "古代遺物！", "crit", 0, -10); queueHolyDropFx(lt, r, c); return;
   }
   const dropRate = Math.min(0.88, (1 - VEIN_NO_DROP_RATE_BASE) * ITEM_DROP_RATE_MULT + (t.isSpecial ? 0.12 : 0) + Math.max(0, effLink - 1) * 0.06);
-  if (Math.random() >= dropRate) { grid[r][c] = createEmptyTile(); spawnFloatText(r, c, "未掉落", "nodrop"); return; }
+  if (Math.random() >= dropRate) { grid[r][c] = createEmptyTile(); return; }
   const oreId = rollOreForFloor(currentFloorIdx, t.isSpecial, effLink);
   const qty = Math.max(1, Math.round((1 + (t.isSpecial ? 1 : 0) + (t.lv >= 3 && Math.random() < 0.45 ? 1 : 0)) * bonusQtyMult));
   grid[r][c] = createLootTile("ore", { oreId, qty });
@@ -5694,6 +5787,7 @@ function collectLootTile(t, r, c, silent = false) {
     AudioEngine.playHeal(); updateRageAndHpAuras(); updateHUD(); saveState(); return true;
   }
   if (t.lootKind === "ore") {
+    if (!canAddToBag("ore", t.oreId)) { if (!silent) showToast(`📦 礦物欄已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先回村莊整理！`); return false; }
     state.ores[t.oreId] = (state.ores[t.oreId] || 0) + (t.qty || 1);
     if (!silent) { spawnFloatText(r, c, `+${t.qty || 1} ${ORES[t.oreId].name}`, "loot"); AudioEngine.playPickup(); }
     updateHUD(); saveState(); return true;
@@ -5703,21 +5797,21 @@ function collectLootTile(t, r, c, silent = false) {
     const reqQty = t.qty || 1;
     const remCap = Math.max(0, POTION_MAX_CARRY - getTotalBagPotions());
     if (remCap <= 0) { if (!silent) showToast(`🧪 藥水已達攜帶上限（${POTION_MAX_CARRY}/${POTION_MAX_CARRY} 瓶）！`); return false; }
-    /* 藥水不佔用裝備物品欄格數，僅受隨身攜帶上限限制 */
+    if (!canAddToBag("potion", t.potionId)) { if (!silent) showToast(`📦 道具欄已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先回村莊整理！`); return false; }
     const addQty = Math.min(reqQty, remCap);
     state.potions[t.potionId] = (state.potions[t.potionId] || 0) + addQty;
-    if (!silent) { spawnFloatText(r, c, `+${t.qty || 1} ${POTIONS[t.potionId].name}`, "loot"); AudioEngine.playPickup(); }
+    if (!silent) { spawnFloatText(r, c, `+${addQty} ${POTIONS[t.potionId].name}`, "loot"); AudioEngine.playPickup(); }
     updateHUD(); saveState(); return true;
   }
   if (t.lootKind === "equip") {
-    if (!canAddToBag("equip")) { if (!silent) showToast(`📦 背包已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先回村莊整理！`); return false; }
+    if (!canAddToBag("equip")) { if (!silent) showToast(`📦 裝備欄已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先回村莊整理！`); return false; }
     t.equip.isNew = true;
     state.bagEquip.push(t.equip); state.unreadBag = (state.unreadBag || 0) + 1;
     if (!silent) { spawnFloatText(r, c, `獲得 ${t.equip.name}`, t.equip.rarity === "ancient" ? "crit" : "bonus"); AudioEngine.playPickup(); }
     updateHUD(); saveState(); return true;
   }
   if (t.lootKind === "relic") {
-    if (!canAddToBag("relic")) { if (!silent) showToast(`📦 背包已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先回村莊整理！`); return false; }
+    if (!canAddToBag("relic")) { if (!silent) showToast(`📦 遺物欄已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先回村莊整理！`); return false; }
     state.relics.push(t.relic); state.unreadBag = (state.unreadBag || 0) + 1;
     if (!silent) { spawnFloatText(r, c, "古代遺物！", "crit"); AudioEngine.playPickup(); }
     updateHUD(); saveState(); return true;
@@ -6189,13 +6283,18 @@ function gameTick() {
           updateDebuffOverlays();
           setTicker(`🔥 ${m.name} 施放「烈焰術」，你陷入 4 秒燃燒！`);
           if (!res.parried) AudioEngine.playFlameCharge();
-        } else if (arch === "curser") {
-          spawnSpellToCameraFx("curse", e.row, e.col);
-          const res = applyIncomingDamage(m.atk - stats.def, 6, e.row, e.col, m, "封魔詛咒", true);
-          playerSilenceMs = Math.max(playerSilenceMs, 3000); autoTarget = null;
-          updateDebuffOverlays();
-          setTicker(`🚫 ${m.name} 施放「封魔詛咒」，3 秒內無法使用技能！`);
-          if (!res.parried) AudioEngine.playHurt();
+                } else if (arch === "curser") {
+          if (Math.random() < 0.5) {
+            spawnSpellToCameraFx("curse", e.row, e.col);
+            const res = applyIncomingDamage(m.atk - stats.def, 6, e.row, e.col, m, "封魔詛咒", true);
+            playerSilenceMs = Math.max(playerSilenceMs, 3000);
+            updateDebuffOverlays();
+            setTicker(`🚫 ${m.name} 施放「封魔詛咒」，3 秒內無法使用技能！`);
+            if (!res.parried) AudioEngine.playHurt();
+          } else {
+            const res = applyIncomingDamage(m.atk - stats.def, 6, e.row, e.col, m, "受傷");
+            if (!res.parried) AudioEngine.playHurt();
+          }
         } else if (arch === "slower") {
           spawnSpellToCameraFx("frost", e.row, e.col);
           const res = applyIncomingDamage(m.atk - stats.def, 6, e.row, e.col, m, "遲緩術", true);
@@ -6214,6 +6313,7 @@ function gameTick() {
   }
 }
 
+
 function clearTransitionOverlayImmediate() {
   transitionBusy = false;
   const ov = document.getElementById("transition-overlay");
@@ -6227,6 +6327,7 @@ function triggerPlayerDeath() {
   clearRelicRevealOverlay();
   clearTransitionOverlayImmediate();
   resetBossLeapState();
+  clearPlayerDebuffs();
   clearPlayerStun();
   clearParry();
   isDead = true; inGame = false; inDungeon = false; autoTarget = null;
@@ -6782,7 +6883,8 @@ function renderBagSlotEntries(filterTab = "all") {
 function renderSlotButtonHTML(entry, isSelected, onClickExpr) {
   if (entry.kind === "equip") {
     const eq = entry.equip;
-    return `<button type="button" class="inv-slot r-border-${eq.rarity} ${isSelected ? "is-selected" : ""}" onclick="${onClickExpr}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}${eq.isNew ? `<span class="inv-new-badge">NEW</span>` : ""}</button>`;
+    const _reqOk = state.level >= getEquipTierReqLv(eq);
+    return `<button type="button" class="inv-slot r-border-${eq.rarity} ${isSelected ? "is-selected" : ""}" onclick="${onClickExpr}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}${!_reqOk ? `<span class="inv-lv" style="color:#f87171;border:1px solid rgba(248,113,113,0.7);">L${getEquipTierReqLv(eq)}</span>` : ""}${eq.isNew ? `<span class="inv-new-badge">NEW</span>` : ""}</button>`;
   }
   if (entry.kind === "potion") {
     return `<button type="button" class="inv-slot r-border-${entry.potion.rarity} ${isSelected ? "is-selected" : ""}" onclick="${onClickExpr}">${renderPotionSVG(entry.potion.id, 34)}<span class="inv-qty">×${entry.qty}</span></button>`;
@@ -6831,7 +6933,7 @@ function openCharModal(tab = "equip") {
   const slotCard = (wearSlot) => {
     const eq = state.equipped[wearSlot], lbl = WEAR_SLOT_NAMES[wearSlot];
     if (!eq) return `<button class="equip-slot" onclick="selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">${SLOT_LINE_SVGS[wearSlot] || ""}<div class="s-label" style="opacity:0.65;">${lbl}</div><div class="s-lv" style="opacity:0.42;">未裝備</div></button>`;
-    return `<button class="equip-slot" onclick="selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">${renderEquipIconHTML(eq, "equip-slot-img", 42)}<div class="s-name r-${eq.rarity}">${eq.name}</div><div class="s-lv">${renderEquipReqLvHTML(eq, "需Lv.")}</div></button>`;
+    return `<button class="equip-slot" onclick="selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">${renderEquipIconHTML(eq, "equip-slot-img", 42)}<div class="s-name r-${eq.rarity}">${eq.name}</div></button>`;
   };
   showModal("人物・裝備", `
     <div class="char-hero-row">
@@ -6915,10 +7017,38 @@ function openPickaxeUpgradeModal() {
     <div style="text-align:center;font-size:16px;font-weight:900;color:${info.color};">第 ${t} 階・${info.name}</div>
     <div style="background:#17110d;border:1px solid #4e3928;border-radius:12px;padding:10px;font-size:12.5px;text-align:center;">攻擊加成：<b style="color:#fbbf24;">+${info.atk}</b>　攻速加成：<b style="color:#86efac;">+${Math.round(info.aspd * 100)}%</b></div>
     <div style="font-size:12px;color:#e6cfa8;line-height:1.6;">• <b>第 1～3 階十字鎬</b>：可至村莊 <b>商人 → 十字鎬</b> 直接購買。<br/>• <b>第 4 階（傳奇）／第 5 階（遠古）十字鎬</b>：僅能透過掉落取得鍛造配方後，於 <b>鍛造 → 打造</b> 製作。</div>
-    <div style="display:flex;gap:10px;"><button class="btn-secondary" style="flex:1;" onclick="openCharModal('equip')">返回</button><button class="btn-primary" style="flex:1;" onclick="openMerchantModal('pickaxes')">前往商人</button></div>`, "", () => openCharModal("equip"));
+    `, "", () => openCharModal("equip"));
 }
 
 /* ---- Bag Modal ---- */
+
+function getEquipSalvageYield(eq) {
+  const tier = Math.max(1, Math.min(5, getEquipTier(eq)));
+  const rOrder = (RARITIES[eq.rarity] && RARITIES[eq.rarity].order) || 0;
+  const ingotOrder = ["copperIngot", "ironIngot", "silverIngot", "goldIngot", "bloodIngot", "mithrilIngot"];
+  const idx = Math.max(0, Math.min(ingotOrder.length - 1, rOrder));
+  const ingotId = ingotOrder[idx];
+  const qty = Math.max(1, tier + Math.floor(rOrder / 2));
+  return { ingotId, qty };
+}
+
+function salvageEquip(uid, returnTab = "all") {
+  const idx = state.bagEquip.findIndex(x => x.uid === uid);
+  if (idx < 0) return;
+  const eq = state.bagEquip[idx];
+  const { ingotId, qty } = getEquipSalvageYield(eq);
+  const igName = (INGOTS[ingotId] && INGOTS[ingotId].name) || ingotId;
+  state.bagEquip.splice(idx, 1);
+  state.ingots[ingotId] = (state.ingots[ingotId] || 0) + qty;
+  selectedBagKey = null;
+  AudioEngine.playAnvil(1);
+  showToast(`🔨 分解「${eq.name}」獲得 ${igName} ×${qty}`);
+  saveState();
+  if (inGame) updateHUD(); else renderLobby();
+  if (returnTab === "salvage") openForgeModal("salvage");
+  else openBagModal(returnTab);
+}
+
 function openBagModal(tab = "all") {
   state.unreadBag = 0; saveState();
   const used = countBagUsedSlots();
@@ -6930,27 +7060,30 @@ function openBagModal(tab = "all") {
     <button class="modal-tab ${tab==="scrolls"?"active":""}" onclick="selectedBagKey=null;openBagModal('scrolls')">技能卷</button>
   </div>`;
   const entries = renderBagSlotEntries(tab);
-  if (!selectedBagKey || !entries.some(e => e.key === selectedBagKey)) selectedBagKey = entries[0]?.key || null;
-  const sel = entries.find(e => e.key === selectedBagKey) || null;
+  const sel = entries.find(e => String(e.key) === String(selectedBagKey)) || (entries.length ? entries[0] : null);
+  if (sel && String(sel.key) !== String(selectedBagKey)) selectedBagKey = sel.key;
   if (sel && sel.kind === "equip" && sel.equip && sel.equip.isNew) { delete sel.equip.isNew; saveState(); }
   const filterRow = tab === "equip"
     ? `<div class="chip-row">${[["all","全部"], ...Object.entries(ITEM_TYPES)].map(([k, lbl]) => `<button class="filter-chip ${lastBagFilter===k?"active":""}" onclick="lastBagFilter='${k}';selectedBagKey=null;openBagModal('equip')">${lbl}</button>`).join("")}</div>`
     : tab === "relics"
     ? `<div style="font-size:11px;color:#e9d5ff;background:rgba(168,85,247,0.14);border:1px solid #7e22ce;border-radius:9px;padding:6px 9px;">ℹ️ 遺物欄僅供檢視；如需修復古代遺物，請前往村莊 <b>鍛造 → 修復</b> 分頁。</div>` : "";
   const totalShow = tab === "all" ? BAG_MAX_SLOTS : Math.max(10, Math.ceil(entries.length / 5) * 5);
-  const gridHtml = entries.map(e => renderSlotButtonHTML(e, e.key === selectedBagKey, `selectedBagKey='${e.key}';openBagModal('${tab}')`)).join("") + padEmptySlotsHtml(entries.length, totalShow);
+  const gridHtml = entries.map(e => renderSlotButtonHTML(e, String(e.key) === String(selectedBagKey), "selectedBagKey='" + String(e.key).replace(/'/g, "\\'") + "';openBagModal('" + tab + "')")).join("") + padEmptySlotsHtml(entries.length, totalShow);
 
   let detailHtml = `<div class="inv-detail-empty">點選上方格子查看物品資訊與操作</div>`;
   if (sel) {
     if (sel.kind === "equip") {
       const eq = sel.equip, bothRings = slotToType(eq.slot) === "ring" && !!(state.equipped.ring1 && state.equipped.ring2);
+      const reqLv = getEquipTierReqLv(eq);
+      const canEquip = state.level >= reqLv;
+      const disAttr = canEquip ? "" : 'disabled title="等級不足，無法裝備"';
       const equipBtns = bothRings
-        ? `<button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','${tab}','ring1')">換到戒槽1</button><button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','${tab}','ring2')">換到戒槽2</button>`
-        : `<button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','${tab}')">穿戴</button>`;
+        ? `<button class="btn-primary" ${disAttr} onclick="quickEquipFromBag('${eq.uid}','${tab}','ring1')">${canEquip ? "換到戒槽1" : `需Lv.${reqLv}`}</button><button class="btn-primary" ${disAttr} onclick="quickEquipFromBag('${eq.uid}','${tab}','ring2')">${canEquip ? "換到戒槽2" : `需Lv.${reqLv}`}</button>`
+        : `<button class="btn-primary" ${disAttr} onclick="quickEquipFromBag('${eq.uid}','${tab}')">${canEquip ? "裝備" : `需 Lv.${reqLv}（等級不足）`}</button>`;
       const sellActionHtml = inGame
         ? ""
         : `<button class="btn-secondary" onclick="sellEquip('${eq.uid}',false,'${tab}')">出售</button>`;
-      detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name}${state.level < getEquipTierReqLv(eq) ? ` <span style="color:#f87171;font-size:12px;font-weight:900;margin-left:4px;">Lv.${getEquipTierReqLv(eq)}</span>` : ""}</div><div class="inv-detail-sub">${RARITIES[eq.rarity]?.name || ""}・${ITEM_TYPES[slotToType(eq.slot)]}・${renderEquipReqLvHTML(eq)}・${formatEquipStats(eq)}</div>${inGame ? "" : `<div class="inv-detail-sub" style="color:#fde047;">出售價格：💰 ${calcEquipSellPrice(eq)}</div>`}</div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipBtns}${sellActionHtml}</div>`;
+      detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name} <span style="color:${state.level < getEquipTierReqLv(eq) ? '#f87171' : '#86efac'};font-size:12px;font-weight:900;margin-left:4px;">Lv.${getEquipTierReqLv(eq)}${state.level < getEquipTierReqLv(eq) ? '・等級不足' : ''}</span></div><div class="inv-detail-sub">${RARITIES[eq.rarity]?.name || ""}・${ITEM_TYPES[slotToType(eq.slot)]}・${renderEquipReqLvHTML(eq)}・${formatEquipStats(eq)}</div>${inGame ? "" : `<div class="inv-detail-sub" style="color:#fde047;">出售價格：💰 ${calcEquipSellPrice(eq)}</div>`}</div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipBtns}${sellActionHtml}</div>`;
     } else if (sel.kind === "potion") {
       const p = sel.potion;
       detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${p.rarity}">${renderPotionSVG(p.id, 36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${p.rarity}">${p.name} ×${sel.qty}</div><div class="inv-detail-sub">立即恢復 40% 生命（${getPotionHealAmount()} HP・上限 ${POTION_MAX_CARRY} 瓶）</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="usePotionFromBag('${p.id}','${tab}')">使用 1 瓶</button></div>`;
@@ -6968,6 +7101,7 @@ function openBagModal(tab = "all") {
       detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon" style="border-color:${sc.color};font-size:28px;">📜</div><div class="inv-detail-info"><div class="inv-detail-title" style="color:${sc.color};">${sc.name} ×${sel.qty}</div><div class="inv-detail-sub">需求 Lv.${sc.reqLv}・${sc.desc}</div>${statusNote}</div></div><div class="inv-detail-actions"><button class="btn-primary" ${(already || !lvOk) ? "disabled" : ""} onclick="useSkillScroll('${sc.skillKey}','${tab}')">${already ? "已習得" : "使用解鎖"}</button></div>`;
     }
   }
+
   showModal("人物背包", `<div class="inv-cap-bar ${used >= BAG_MAX_SLOTS ? "is-full" : ""}"><span>🎒 背包容量</span><span><b>${used} / ${BAG_MAX_SLOTS}</b> 格（原礦/礦錠存鍛造台）</span></div>${filterRow}<div class="inv-grid">${gridHtml}</div><div class="inv-detail-panel">${detailHtml}</div>`, tabsHtml);
 }
 function usePotionFromBag(pid, returnTab = "items") {
@@ -6993,6 +7127,7 @@ function useSkillScroll(skillKey, returnTab = "scrolls") {
   showToast(`✨ 已解鎖技能「${sc.name.replace("技能卷：","")}」！`);
   openBagModal(returnTab);
 }
+
 function quickEquipFromBag(uid, returnTab = "equip", wearSlot = null) {
   const eq = state.bagEquip.find(x => x.uid === uid);
   const reqLv = eq ? getEquipTierReqLv(eq) : 1;
@@ -7029,7 +7164,7 @@ function openWarehouseModal() {
   const sel = allEntries.find(e => e.key === selectedWhKey) || null;
   const whUsed = countWarehouseUsedSlots(), bagUsed = countBagUsedSlots();
   const whGrid = whEntries.map(e => renderSlotButtonHTML(e, e.key === selectedWhKey, `onWarehouseSlotClick('${e.key}')`)).join("") + padEmptySlotsHtml(whEntries.length, WAREHOUSE_MAX_SLOTS);
-  const bagGrid = bagEntries.map(e => renderSlotButtonHTML(e, e.key === selectedWhKey, `onWarehouseSlotClick('${e.key}')`)).join("") + padEmptySlotsHtml(bagEntries.length, BAG_MAX_SLOTS);
+  const bagGrid = bagEntries.map(e => renderSlotButtonHTML(e, e.key === selectedWhKey, `onWarehouseSlotClick('${e.key}')`)).join("") + padEmptySlotsHtml(bagEntries.length, Math.max(BAG_MAX_SLOTS, Math.ceil(bagEntries.length / 5) * 5));
   let detailHtml = `<div class="inv-detail-empty">點選倉庫或背包格子進行存取</div>`;
   if (sel) {
     const toWh = sel.src === "bag", dirTxt = toWh ? "存入倉庫" : "領取至背包";
@@ -7042,8 +7177,8 @@ function openWarehouseModal() {
     <div class="inv-detail-panel">${detailHtml}</div>
     <div class="inv-section-lbl"><span>📦 倉庫容量</span><span style="color:${whUsed >= WAREHOUSE_MAX_SLOTS ? "#fb7185" : "#fde047"};">${whUsed} / ${WAREHOUSE_MAX_SLOTS}</span></div>
     <div class="inv-scroll-wrap"><div class="inv-grid">${whGrid}</div></div>
-    <div class="inv-section-lbl"><span>🎒 背包容量</span><span style="color:${bagUsed >= BAG_MAX_SLOTS ? "#fb7185" : "#7dd3fc"};">${bagUsed} / ${BAG_MAX_SLOTS}</span></div>
-    <div class="inv-grid">${bagGrid}</div>`);
+    <div class="inv-section-lbl"><span>🎒 背包（各欄獨立 ${BAG_MAX_SLOTS} 格）</span><span style="color:#7dd3fc;">裝${state.bagEquip.length} / 遺${state.relics.length} / 道${countBagTabUsedSlots("props")}</span></div>
+    <div class="inv-scroll-wrap"><div class="inv-grid">${bagGrid}</div></div>`);
 }
 function onWarehouseSlotClick(key) {
   if (!whQuickTransfer) { selectedWhKey = key; openWarehouseModal(); return; }
@@ -7166,7 +7301,7 @@ function buySkillScroll(skillKey) {
   const sc = SKILL_SCROLLS[skillKey]; if (!sc) return;
   if (hasPurchasedSkillScroll(skillKey)) { showToast("此技能卷軸每人限購一次！"); return; }
   if (state.gold < sc.price) { showToast("金幣不足！"); return; }
-  if (!canAddToBag("equip")) { showToast(`📦 背包已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}）！`); return; }
+  if (!canAddToBag("scroll", skillKey)) { showToast(`📦 道具欄已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}）！`); return; }
   state.gold -= sc.price;
   state.skillScrolls[skillKey] = 1;
   state.purchasedSkillScrolls = Object.assign({ cyclone: false, ichimonji: false, parry: false }, state.purchasedSkillScrolls || {});
@@ -7424,6 +7559,7 @@ function openForgeModal(tab = "ores") {
     <button class="modal-tab ${tab==="smelt"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('smelt')">熔煉</button>
     <button class="modal-tab ${tab==="craft"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('craft')">打造</button>
     <button class="modal-tab ${tab==="repair"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('repair')">修復(${state.relics.length})${repReady?`<span class="pick-dot" style="top:3px;right:4px;width:8px;height:8px;"></span>`:""}</button>
+    <button class="modal-tab ${tab==="salvage"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('salvage')">分解(${state.bagEquip.length})</button>
   </div>`;
   if (tab === "ores") {
     const oH = Object.values(ORES).map(o => `<div class="inv-slot r-border-${o.rarity}"><img src="${o.img}" alt="${o.name}"/><span class="inv-qty">${state.ores[o.id]||0}</span></div>`).join("") + padEmptySlotsHtml(9, 10);
@@ -7486,6 +7622,43 @@ function openForgeModal(tab = "ores") {
       </div>
       <div class="inv-detail-actions"><button class="btn-primary" ${canForge?"":"disabled"} onclick="startSlotForge()">🔥 敲擊打造（${Math.round(rate*100)}%）</button></div>
     </div>`, tabsHtml, null, "forge-themed", getForgeBgSvg());
+
+  if (tab === "salvage") {
+    const list = state.bagEquip || [];
+    if (!selectedForgeKey || !list.some(x => "eq_" + x.uid === selectedForgeKey)) {
+      selectedForgeKey = list[0] ? ("eq_" + list[0].uid) : null;
+    }
+    const selEq = list.find(x => "eq_" + x.uid === selectedForgeKey) || null;
+    const gridHtml = list.map(eq => {
+      const key = "eq_" + eq.uid;
+      const tier = getEquipTier(eq);
+      return `<button type="button" class="inv-slot r-border-${eq.rarity} ${key === selectedForgeKey ? "is-selected" : ""}" onclick="selectedForgeKey='${key}';openForgeModal('salvage')">${renderEquipIconHTML(eq, "inv-slot-img", 30)}<span class="inv-lv">T${tier}</span></button>`;
+    }).join("") + padEmptySlotsHtml(list.length, Math.max(10, Math.ceil(list.length / 5) * 5));
+
+    let detailHtml = `<div class="inv-detail-empty">背包內沒有可分解的裝備。</div>`;
+    if (selEq) {
+      const tier = getEquipTier(selEq);
+      const { ingotId, qty } = getEquipSalvageYield(selEq);
+      const igName = (INGOTS[ingotId] && INGOTS[ingotId].name) || ingotId;
+      detailHtml = `<div class="inv-detail-top">
+        <div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div>
+        <div class="inv-detail-info">
+          <div class="inv-detail-title r-${selEq.rarity}">${selEq.name} <span style="font-size:11px;color:#fde68a;">(第${tier}階・${RARITIES[selEq.rarity]?.name || ""})</span></div>
+          <div class="inv-detail-sub">${formatEquipStats(selEq)}</div>
+          <div class="inv-detail-sub" style="color:#86efac;font-weight:800;">分解可獲得：${renderIngotSVG(ingotId, 18)} <b>${igName} ×${qty}</b></div>
+        </div>
+      </div>
+      <div class="inv-detail-actions">
+        <button class="btn-primary" onclick="salvageEquip('${selEq.uid}','salvage')">確認分解</button>
+      </div>`;
+    }
+    showModal("鍛造台・裝備分解", `
+      <div style="font-size:11.5px;color:#e6cfa8;line-height:1.5;">• <b>稀有度</b>越高，分解出的礦錠越稀有（普通→秘銀錠）。<br/>• <b>階級（T1～T5）</b>越高，分解出的礦錠數量越多。</div>
+      <div class="inv-grid">${gridHtml}</div>
+      <div class="inv-detail-panel">${detailHtml}</div>
+    `, tabsHtml, null, "forge-themed", getForgeBgSvg());
+    return;
+  }
 }
 
 function smeltSingleAll(id) {
@@ -8382,12 +8555,15 @@ window.addEventListener("error", function(e) {
     if (tab === "items") tab = "props";
     bagMode = tab;
     state.unreadBag = 0; saveState();
-    const used = countBagUsedSlots();
+    const eqUsed = countBagTabUsedSlots("equip");
+    const oreUsed = countBagTabUsedSlots("ores");
+    const propUsed = countBagTabUsedSlots("props");
+    const relUsed = countBagTabUsedSlots("relics");
     const tabsHtml = `<div class="modal-tabs">
-      <button class="modal-tab ${tab==="equip"?"active":""}" onclick="selectedBagKey=null;openBagModal('equip')">裝備(${state.bagEquip.length})</button>
-      <button class="modal-tab ${tab==="ores"?"active":""}" onclick="selectedBagKey=null;openBagModal('ores')">礦物</button>
-      <button class="modal-tab ${tab==="props"?"active":""}" onclick="selectedBagKey=null;openBagModal('props')">道具</button>
-      <button class="modal-tab ${tab==="relics"?"active":""}" onclick="selectedBagKey=null;openBagModal('relics')">遺物(${state.relics.length})</button>
+      <button class="modal-tab ${tab==="equip"?"active":""}" onclick="selectedBagKey=null;openBagModal('equip')">裝備(${eqUsed})</button>
+      <button class="modal-tab ${tab==="ores"?"active":""}" onclick="selectedBagKey=null;openBagModal('ores')">礦物(${oreUsed})</button>
+      <button class="modal-tab ${tab==="props"?"active":""}" onclick="selectedBagKey=null;openBagModal('props')">道具(${propUsed})</button>
+      <button class="modal-tab ${tab==="relics"?"active":""}" onclick="selectedBagKey=null;openBagModal('relics')">遺物(${relUsed})</button>
     </div>`;
 
     if (tab === "ores") {
@@ -8402,6 +8578,7 @@ window.addEventListener("error", function(e) {
         return `<div class="inv-slot" style="border-color:${m.color};"><div class="ore-labeled-tile">${renderIngotSVG(id, 34)}<span class="ore-name-tag" style="color:${m.color};">${m.name}</span></div><span class="inv-qty">${cnt}</span></div>`;
       }).join("");
       showModal("人物背包", `
+        <div class="inv-cap-bar ${oreUsed >= BAG_MAX_SLOTS ? "is-full" : ""}"><span>⛏️ 礦物容量</span><span><b>${oreUsed} / ${BAG_MAX_SLOTS}</b> 格（同種堆疊算1格）</span></div>
         <div class="inv-section-lbl"><span>原礦</span></div>
         <div class="inv-grid">${oreGrid}</div>
         <div class="inv-section-lbl"><span>礦錠</span></div>
@@ -8423,20 +8600,25 @@ window.addEventListener("error", function(e) {
     const sel = entries.find(e => e.key === selectedBagKey) || null;
     if (sel && sel.kind === "equip" && sel.equip && sel.equip.isNew) { delete sel.equip.isNew; saveState(); }
 
-    const totalShow = tab === "equip" ? BAG_MAX_SLOTS : Math.max(10, Math.ceil(entries.length / 5) * 5);
+    const tabUsed = countBagTabUsedSlots(tab);
+    const tabCapTitle = tab === "equip" ? "⚔️ 裝備容量" : tab === "props" ? "🧪 道具容量" : "🏺 遺物容量";
+    const totalShow = Math.max(BAG_MAX_SLOTS, Math.ceil(entries.length / 5) * 5);
     const gridHtml = entries.map(e => renderSlotButtonHTML(e, e.key === selectedBagKey, `selectedBagKey='${e.key}';openBagModal('${tab}')`)).join("") + padEmptySlotsHtml(entries.length, totalShow);
 
     let detailHtml = `<div class="inv-detail-empty">點選上方格子查看物品資訊與操作</div>`;
     if (sel) {
       if (sel.kind === "equip") {
         const eq = sel.equip;
+        const reqLv = getEquipTierReqLv(eq);
+        const lvOk = state.level >= reqLv;
+        const reqLvTag = `<span style="color:${lvOk ? '#d8c4b0' : '#f87171'};font-size:12px;font-weight:900;margin-left:6px;">需Lv.${reqLv}</span>`;
         const isRing = slotToType(eq.slot) === "ring";
         const equipActionHtml = isRing
           ? `<button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','equip','ring1')">左戒</button><button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','equip','ring2')">右戒</button>`
           : `<button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','equip')">穿戴</button>`;
         const sellActionHtml = inGame ? "" : `<button class="btn-secondary" onclick="sellEquip('${eq.uid}',false,'equip')">出售</button>`;
         const dropActionHtml = `<button class="btn-danger" onclick="dropEquipFromBag('${eq.uid}','equip')">丟棄</button>`;
-        detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name}</div><div class="inv-detail-sub">${formatEquipStats(eq)}</div></div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipActionHtml}${sellActionHtml}${dropActionHtml}</div>`;
+        detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name}${reqLvTag}</div><div class="inv-detail-sub">${formatEquipStats(eq)}</div></div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipActionHtml}${sellActionHtml}${dropActionHtml}</div>`;
       } else if (sel.kind === "potion") {
         const p = sel.potion;
         detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${p.rarity}">${renderPotionSVG(p.id, 36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${p.rarity}">${p.name} ×${sel.qty}</div><div class="inv-detail-sub">恢復 40% 生命（${getPotionHealAmount()} HP）</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="usePotionFromBag('${p.id}','props')">使用 1 瓶</button><button class="btn-danger" onclick="dropPotionFromBag('${p.id}',1,'props')">丟棄 1 瓶</button></div>`;
@@ -8448,7 +8630,7 @@ window.addEventListener("error", function(e) {
         detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-ancient">${renderRelicSVG(36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-ancient">${rel.name} (Lv.${rel.itemLevel})</div><div class="inv-detail-sub">請至村莊「鍛造 → 修復」進行修復</div></div></div><div class="inv-detail-actions"><button class="btn-danger" onclick="dropRelicFromBag('${rel.uid}','relics')">丟棄</button></div>`;
       }
     }
-    showModal("人物背包", `<div class="inv-cap-bar ${used >= BAG_MAX_SLOTS ? "is-full" : ""}"><span>🎒 背包容量</span><span><b>${used} / ${BAG_MAX_SLOTS}</b> 格</span></div><div class="inv-grid">${gridHtml}</div><div class="inv-detail-panel">${detailHtml}</div>`, tabsHtml);
+    showModal("人物背包", `<div class="inv-cap-bar ${tabUsed >= BAG_MAX_SLOTS ? "is-full" : ""}"><span>${tabCapTitle}</span><span><b>${tabUsed} / ${BAG_MAX_SLOTS}</b> 格</span></div><div class="inv-scroll-wrap"><div class="inv-grid">${gridHtml}</div></div><div class="inv-detail-panel">${detailHtml}</div>`, tabsHtml);
   };
 })();
 

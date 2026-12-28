@@ -541,7 +541,9 @@ function resetPushUpVisuals() {
   if (al) al.innerHTML = ""; if (st) st.innerHTML = "";
 }
 
+let gateKillDepth = null; // depth whose gate boss was just killed on this board
 function spawnGateBossBoard(floorIdx) {
+  gateKillDepth = null;
   const milestoneDepth = milestoneDepthForFloor(floorIdx);
   currentDepth = milestoneDepth;
   if (currentDepth > state.maxDepth) state.maxDepth = currentDepth;
@@ -567,6 +569,7 @@ function maybeSpawnGateBossOnBoard() {
   const gate = gateBossForFloor(currentFloorIdx);
   if (!gate) return false;
   if (currentDepth < gate.depth || currentDepth >= gate.depth + 10) return false;
+  if (currentDepth === gateKillDepth) return false; // just killed here; next push advances
   if (grid.flat().some(t => t && t.isBossAnchor)) return false;
   spawnGateBossBoard(currentFloorIdx);
   return true;
@@ -1505,7 +1508,8 @@ function executePushUpAdvance() {
                : !(state.worldBossCleared && state.worldBossCleared[prevFloorIdx]));
   const hitMilestone = unclearedBoss &&
     rawNextDepth >= milestoneDepth &&
-    currentDepth < milestoneDepth + PUSH_UP_DEPTH_STEP;
+    currentDepth < milestoneDepth + PUSH_UP_DEPTH_STEP &&
+    currentDepth !== gateKillDepth;
   if (hitMilestone) {
     pushUpLock = false;
     spawnGateBossBoard(prevFloorIdx);
@@ -1530,7 +1534,10 @@ function executePushUpAdvance() {
   pushUpTimers.push(setTimeout(() => {
     currentDepth = nextDepth;
     if (currentDepth > state.maxDepth) state.maxDepth = currentDepth;
-    if (prevFloorIdx < FLOOR_THEMES.length - 1) state.floorProgress[prevFloorIdx] = Math.min(100, (state.floorProgress[prevFloorIdx] || 0) + PUSH_UP_DEPTH_STEP);
+    if (prevFloorIdx < FLOOR_THEMES.length - 1) {
+      const reachedInFloor = Math.max(0, Math.min(100, nextDepth - prevFloorIdx * 100));
+      state.floorProgress[prevFloorIdx] = Math.max(state.floorProgress[prevFloorIdx] || 0, reachedInFloor);
+    }
     currentFloorIdx = nextFloorIdx; grid = newGrid; pushUpLock = false;
     if (stage) stage.innerHTML = "";
     const mg = document.getElementById("mine-grid"); if (mg) mg.style.visibility = "";
@@ -2188,6 +2195,7 @@ function handleEnemyKilled(r, c, t) {
       if (!state.worldBossCleared) state.worldBossCleared = {};
       state.worldBossCleared[t.worldBossFloorIdx] = true;
       if (t.gateBossDepth) {
+        gateKillDepth = t.gateBossDepth;
         const nextHundred = (t.worldBossFloorIdx + 1) * 100;
         showToast(`👑 已擊敗守門 BOSS「${t.name}」！推進至 ${nextHundred}m 開放傳送點！`);
         setTicker(`👑 守門 BOSS「${t.name}」已被擊敗！推升至 ${nextHundred}m 後開放該層傳送點；再次到達本層時牠會再次出現。`);
@@ -2612,7 +2620,7 @@ function executeGateBossSkill(row, col, m, stats) {
 function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", isSkill = false, skipVisual = false) {
   const parried = isParryActive();
   const supportPet = getEquippedPet();
-  const shieldMult = (supportPet && supportPet.type === "support" && petTestEnabled) ? 0.80 : 1.0;
+  const shieldMult = (supportPet && supportPet.type === "support") ? 0.80 : 1.0;
   const finalDmg = parried
     ? Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * (1 - PARRY_REDUCTION)))
     : Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult));
@@ -2862,13 +2870,7 @@ function triggerDotTickFx(kind, dmg) {
  *    always avoided. Gravity / leap / charge / merge locks make it wait.
  *  - Pickup reuses collectLootTile + canAddToBag("ore", id): same-stack
  *    counts as one slot, full mineral tab leaves the ore on the ground.
- *  - Toggle persists in its own localStorage key; the game save format
- *    is untouched. Default: enabled for testing.
  * ===================================================================== */
-const PET_TEST_STORAGE_KEY = "abyss-rising-pet-test";
-let petTestEnabled = (() => {
-  try { return localStorage.getItem(PET_TEST_STORAGE_KEY) !== "0"; } catch (e) { return true; }
-})();
 const petState = {
   r: -1, c: -1, path: [], face: 1, nextStepAt: 0, waitUntil: 0, fullToastAt: 0,
   mode: "patrol",            // "patrol" | "collect" | "cast"
@@ -2877,21 +2879,6 @@ const petState = {
 };
 const PET_STEP_MS = 380;
 
-function syncPetToggleBtn() {
-  const btn = document.getElementById("pet-test-toggle");
-  if (!btn) return;
-  btn.textContent = petTestEnabled ? "🐾 夥伴寵物（測試）：開" : "🐾 夥伴寵物（測試）：關";
-  btn.classList.toggle("is-off", !petTestEnabled);
-}
-function togglePetTest() {
-  petTestEnabled = !petTestEnabled;
-  try { localStorage.setItem(PET_TEST_STORAGE_KEY, petTestEnabled ? "1" : "0"); } catch (e) {}
-  syncPetToggleBtn();
-  if (!petTestEnabled) hidePetCompanion();
-  else { petState.path = []; petState.nextStepAt = 0; petState.waitUntil = 0; }
-  updatePetBuffBar(true);
-  showToast(petTestEnabled ? "🐾 夥伴寵物已啟用" : "🐾 夥伴寵物已關閉（效果暫停）");
-}
 function petTileAt(r, c) { return grid[r]?.[c] || null; }
 function petIsOreLoot(t) { return !!t && t.type === "loot" && t.lootKind === "ore"; }
 function petPassable(r, c) {
@@ -2964,7 +2951,7 @@ function renderPetCompanion(snap = false) {
     layer.appendChild(el);
   }
   const pet = getEquippedPet();
-  if (!pet || !petTestEnabled || !inGame || petState.r < 0) { el.classList.add("is-hidden"); return; }
+  if (!pet || !inGame || petState.r < 0) { el.classList.add("is-hidden"); return; }
   const petKey = pet.type + "_" + pet.rarity;
   if (el.dataset.petKey !== petKey) {
     el.dataset.petKey = petKey;
@@ -3034,10 +3021,10 @@ function updatePetBuffBar(force = false) {
   const bar = document.getElementById("pet-buff-bar");
   if (!bar) return;
   const pet = getEquippedPet();
-  const key = pet && petTestEnabled ? pet.type + "_" + pet.rarity : "";
+  const key = pet ? pet.type + "_" + pet.rarity : "";
   if (!force && key === petState.buffBarKey) return;
   petState.buffBarKey = key;
-  if (!pet || !petTestEnabled) { bar.innerHTML = ""; bar.classList.add("is-empty"); return; }
+  if (!pet) { bar.innerHTML = ""; bar.classList.add("is-empty"); return; }
   bar.classList.remove("is-empty");
   const def = PET_TYPES[pet.type], rar = RARITIES[pet.rarity];
   const fx = pet.type === "buff" ? "⚔️ 傷害 +20%"
@@ -3271,7 +3258,7 @@ function petAttack(now, pet) {
 function updatePetCompanion(now) {
   const pet = getEquippedPet();
   updatePetBuffBar();
-  if (!pet || !petTestEnabled || !inGame || isDead) { hidePetCompanion(); return; }
+  if (!pet || !inGame || isDead) { hidePetCompanion(); return; }
   if (modalOpen || pendingChestReward || pushUpLock || bossLeapLock || chargeLock || mergeLock) return;
   if (!ensurePetPosition()) { hidePetCompanion(); petState.waitUntil = now + 800; return; }
   renderPetCompanion();
@@ -3480,6 +3467,7 @@ function triggerPlayerDeath() {
   clearRelicRevealOverlay();
   clearTransitionOverlayImmediate();
   resetBossLeapState();
+  clearGateBossEffects();
   clearPlayerDebuffs();
   clearPlayerStun();
   clearParry();
@@ -3879,7 +3867,6 @@ function renderLobby() {
     <span class="lobby-stat-pill" style="color:#fde047;">💰 ${state.gold}</span>`;
   const b = document.getElementById("lobby-bag-badge");
   if (state.unreadBag > 0) { b.textContent = state.unreadBag; b.classList.remove("hidden"); } else b.classList.add("hidden");
-  syncPetToggleBtn();
   const fd = document.getElementById("lobby-forge-dot");
   if (fd) fd.classList.toggle("hidden", !hasRepairableRelic());
   document.getElementById("floor-list").innerHTML = FLOOR_THEMES.map((th, i) => {

@@ -171,10 +171,14 @@ const RARITIES = {
    character pet slot is active. Pet damage is rolled per pet inside its
    rarity range with a weighted die biased toward the low end. */
 const PET_TYPES = {
-  buff:    { id: "buff",    name: "強化型", icon: "🐲", petName: "燄牙幼龍", effect: "人物傷害 +20%" },
-  heal:    { id: "heal",    name: "回復型", icon: "🦌", petName: "泉靈小鹿", effect: "戰鬥時每秒回復 5% 血量（停下施法）" },
-  support: { id: "support", name: "輔助型", icon: "🐢", petName: "守護小龜", effect: "減傷護盾 20%，每 3 秒淨化負面狀態（停下施法）" },
+  buff:    { id: "buff",    name: "強化型", icon: "🐲", img: "https://i.ibb.co/LdxdMD0Z/image.png", petName: "熊太", effect: "人物傷害 +20%" },
+  heal:    { id: "heal",    name: "回復型", icon: "🦌", img: "https://i.ibb.co/1GYyJbQr/image.png", petName: "綠靈", effect: "戰鬥時每秒回復 5% 血量（停下施法）" },
+  support: { id: "support", name: "輔助型", icon: "🐢", img: "https://i.ibb.co/HDnfBLY6/image.png", petName: "水水", effect: "減傷護盾 20%，每 3 秒淨化負面狀態（停下施法）" },
 };
+function petIconHtml(type, cls = "pet-icon-img") {
+  const def = PET_TYPES[type] || PET_TYPES.buff;
+  return `<img class="${cls}" src="${def.img}" alt="" draggable="false" onerror="this.outerHTML='<span class=\'pet-icon-fallback\'>${def.icon}</span>'" />`;
+}
 const PET_DMG_RANGE_BY_RARITY = {
   common: [0.10, 0.15], uncommon: [0.16, 0.23], rare: [0.24, 0.32],
   epic: [0.29, 0.37], legendary: [0.33, 0.41], ancient: [0.42, 0.50],

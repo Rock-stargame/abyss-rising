@@ -857,12 +857,6 @@
     animation: petBob 0.46s ease-in-out infinite alternate;
   }
   @keyframes petBob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
-  .pet-tag {
-    position: absolute; left: 50%; top: -2px; transform: translateX(-50%);
-    font-size: 8.5px; font-weight: 900; line-height: 1.25; white-space: nowrap;
-    color: #fef3c7; background: rgba(20, 14, 8, 0.82);
-    border: 1px solid rgba(212, 166, 68, 0.65); border-radius: 999px; padding: 0 5px;
-  }
   /* Pet slot (character sheet), pet bag, pet cards, buff bar, casting. */
   .pet-slot-egg {
     font-size: 40px; line-height: 1.1;
@@ -1804,7 +1798,7 @@
   }
   #transition-overlay.mode-village .trans-sub {
     font-size: 13.5px;
-    color: #fde68a;
+    color: #ffffff;
     pointer-events: none;
   }
   .trans-progress-track {
@@ -2601,3 +2595,59 @@
     100% { opacity: 0; }
   }
 
+
+  /* Boss intro: huge name + level, ~1s sweep in/out, never blocks input. */
+  .boss-intro {
+    position: fixed; inset: 0; z-index: 999; pointer-events: none !important;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    animation: bossIntroSweep 1s ease forwards;
+  }
+  .boss-intro-name {
+    font-size: clamp(44px, 13vw, 84px); font-weight: 900; letter-spacing: 0.08em;
+    color: #fef3c7; text-shadow: 0 0 24px rgba(249,115,22,0.85), 0 4px 0 #7c2d12, 0 8px 28px rgba(0,0,0,0.9);
+  }
+  .boss-intro-lv {
+    margin-top: 6px; font-size: clamp(20px, 6vw, 34px); font-weight: 900;
+    color: #fca5a5; text-shadow: 0 0 16px rgba(220,38,38,0.8), 0 3px 12px rgba(0,0,0,0.9);
+  }
+  @keyframes bossIntroSweep {
+    0% { opacity: 0; transform: translateX(-46vw) scale(0.92); }
+    18% { opacity: 1; transform: translateX(0) scale(1.04); }
+    26% { transform: translateX(0) scale(1); }
+    78% { opacity: 1; transform: translateX(0) scale(1); }
+    100% { opacity: 0; transform: translateX(46vw) scale(0.96); }
+  }
+
+  /* Monster idle breathing (paused while busy via JS class removal). */
+  .monster-breathing svg, .boss-entity:not(.is-leap-crouch) .gate-boss-art {
+    animation: monsterBreathing 2.4s ease-in-out infinite;
+  }
+  @keyframes monsterBreathing {
+    0%, 100% { transform: translateY(1.5px); }
+    50% { transform: translateY(-2.5px); }
+  }
+  .pet-icon-img { width: 100%; height: 100%; object-fit: contain; pointer-events: none !important; }
+  .pet-field-img { width: 30px; height: 30px; }
+  .loot-pet-icon .pet-icon-img { width: 34px; height: 34px; }
+  /* Lobby hero shifted up so it clears the tap hint label. */
+  .paperdoll--lobby #lobby-hero-img { transform: translateY(-14px); pointer-events: none; }
+
+  /* Pet icon sizing: slot matches equipment icons, field pet ~1 cell,
+     detail card matches bag list icon. */
+  .pet-slot-icon {
+    width: 66px; height: 66px; border-radius: 13px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pet-slot-icon .pet-icon-img { width: 100%; height: 100%; object-fit: contain; }
+  .pet-field-img {
+    width: calc(var(--cell-size) * 0.88);
+    height: calc(var(--cell-size) * 0.88);
+    object-fit: contain;
+  }
+  .pet-bag-icon, .pet-card-icon {
+    width: 60px; height: 60px; max-width: 100%;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .pet-bag-icon .pet-icon-img, .pet-card-icon .pet-icon-img {
+    width: 100%; height: 100%; object-fit: contain;
+  }

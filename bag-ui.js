@@ -97,7 +97,7 @@ function renderSlotButtonHTML(entry, isSelected, onClickExpr) {
   }
   if (entry.kind === "pet") {
     const def = PET_TYPES[entry.pet.type];
-    return `<button type="button" class="inv-slot pet-bag-slot ${isSelected ? "is-selected" : ""}" data-rarity="${entry.pet.rarity}" title="${def.petName}" onclick="${onClickExpr}"><span class="pet-bag-icon">${def.icon}</span><span class="inv-lv">${def.name}</span></button>`;
+    return `<button type="button" class="inv-slot pet-bag-slot ${isSelected ? "is-selected" : ""}" data-rarity="${entry.pet.rarity}" title="${def.petName}" onclick="${onClickExpr}"><span class="pet-bag-icon">${petIconHtml(entry.pet.type)}</span><span class="inv-lv">${def.name}</span></button>`;
   }
   if (entry.kind === "scroll") {
     return `<button type="button" class="inv-slot ${isSelected ? "is-selected" : ""}" style="border-color:${entry.scroll.color};" onclick="${onClickExpr}"><span class="inv-slot-emoji" style="font-size:26px;">📜</span><span class="inv-lv">L${entry.scroll.reqLv}</span><span class="inv-qty">×${entry.qty}</span></button>`;
@@ -191,7 +191,7 @@ function openCharModal(tab = "equip") {
     const pet = getEquippedPet();
     if (!pet) return `<button class="equip-slot pet-slot" onclick="openPetModal()" aria-label="寵物裝備欄（未裝備）"><div class="pet-slot-egg">🥚</div><div class="s-label">寵物</div><div class="s-lv" style="opacity:0.55;">未裝備</div></button>`;
     const def = PET_TYPES[pet.type];
-    return `<button class="equip-slot pet-slot" data-rarity="${pet.rarity}" onclick="openPetModal()" aria-label="寵物：${pet.name}"><div class="pet-slot-icon">${def.icon}</div><div class="s-name r-${pet.rarity}">${pet.name}</div><div class="s-lv">${def.name}</div></button>`;
+    return `<button class="equip-slot pet-slot" data-rarity="${pet.rarity}" onclick="openPetModal()" aria-label="寵物：${pet.name}"><div class="pet-slot-icon">${petIconHtml(pet.type)}</div><div class="s-name r-${pet.rarity}">${pet.name}</div><div class="s-lv">${def.name}</div></button>`;
   };
   showModal("人物・裝備", `
     <div class="char-hero-row">
@@ -215,7 +215,7 @@ function openCharModal(tab = "equip") {
 function petCardHtml(pet, actionHtml) {
   const def = PET_TYPES[pet.type], rar = RARITIES[pet.rarity];
   return `<div class="pet-card" data-rarity="${pet.rarity}">
-    <div class="pet-card-icon">${def.icon}</div>
+    <div class="pet-card-icon">${petIconHtml(pet.type)}</div>
     <div class="pet-card-info">
       <div class="pet-card-name r-${pet.rarity}">${def.petName} <span class="pet-card-rarity">${rar.name}・${def.name}</span></div>
       <div class="pet-card-effect pet-card-effect-gold">${pet.type === "buff" ? "增加人物攻擊力20%" : def.effect}</div>
@@ -584,7 +584,7 @@ function openMerchantModal(tab = "equip") {
     const gridHtml = list.map(x => {
       if (x.kind === "pet" || x.kind === "petEquipped") {
         const def = PET_TYPES[x.obj.type];
-        return `<button type="button" class="inv-slot pet-bag-slot ${x.key===selectedMerchKey?"is-selected":""}" data-rarity="${x.obj.rarity}" title="${def.petName}" onclick="selectedMerchKey='${x.key}';openMerchantModal('misc')"><span class="pet-bag-icon">${def.icon}</span><span class="inv-lv">${x.kind === "petEquipped" ? "裝備中" : def.name}</span></button>`;
+        return `<button type="button" class="inv-slot pet-bag-slot ${x.key===selectedMerchKey?"is-selected":""}" data-rarity="${x.obj.rarity}" title="${def.petName}" onclick="selectedMerchKey='${x.key}';openMerchantModal('misc')"><span class="pet-bag-icon">${petIconHtml(x.obj.type)}</span><span class="inv-lv">${x.kind === "petEquipped" ? "裝備中" : def.name}</span></button>`;
       }
       return `<button type="button" class="inv-slot ${x.kind==="relic"?"r-border-ancient":"r-border-"+x.obj.rarity} ${x.cnt<=0?"is-disabled":""} ${x.key===selectedMerchKey?"is-selected":""}" onclick="selectedMerchKey='${x.key}';openMerchantModal('misc')">${x.kind === "potion" ? renderPotionSVG(x.obj.id, 34) : renderRelicSVG(34)}${x.kind==="potion"?`<span class="inv-qty">${x.cnt}</span>`:`<span class="inv-lv">L${x.obj.itemLevel}</span>`}</button>`;
     }).join("") + padEmptySlotsHtml(list.length, Math.max(5, Math.ceil(list.length / 5) * 5));

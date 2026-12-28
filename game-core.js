@@ -236,10 +236,12 @@ function weightedPick(weights) {
 }
 function applyQualityPenaltyToEquipWeights(baseWeights) {
   const out = Object.assign({}, baseWeights); let shifted = 0;
+  const order = ["common", "uncommon", "rare", "epic", "legendary", "ancient"];
+  const lowest = order.find(k => k in out) || "common";
   for (const k of Object.keys(out)) {
-    if (k !== "common") { const red = out[k] * ITEM_QUALITY_MULT; shifted += (out[k] - red); out[k] = red; }
+    if (k !== lowest) { const red = out[k] * ITEM_QUALITY_MULT; shifted += (out[k] - red); out[k] = red; }
   }
-  out.common = (out.common || 0) + shifted; return out;
+  out[lowest] = (out[lowest] || 0) + shifted; return out;
 }
 function rollOreForFloor(floorIdx, isSpecial = false, linkCount = 1) {
   const theme = FLOOR_THEMES[Math.max(0, Math.min(FLOOR_THEMES.length - 1, floorIdx))];
@@ -291,25 +293,16 @@ function getDungeonChestRarityWeights() {
   return { common: 30, uncommon: 34, rare: 24, epic: 9, legendary: 3 };
 }
 function rollEquipmentDrop(sourceKind, floorIdx) {
+  // Rarity pool depends only on monster type, field and dungeon alike.
+  // Chest keeps its own weights. Relics stay on their separate track.
   let w;
-  if (sourceKind === "boss" || sourceKind === "miniboss") {
-    w = (inDungeon && dungeonTier === "abyss") ? { common: 4, uncommon: 8, rare: 18, epic: 28, legendary: 26, ancient: 16 }
-      : (inDungeon && dungeonTier === "elite") ? { common: 7, uncommon: 12, rare: 20, epic: 26, legendary: 22, ancient: 13 }
-      : { common: 10, uncommon: 16, rare: 22, epic: 24, legendary: 18, ancient: 10 };
-  } else if (sourceKind === "chest") w = getDungeonChestRarityWeights();
-  else if (sourceKind === "elite_dungeon") {
-    w = dungeonTier === "abyss" ? { common: 6, uncommon: 16, rare: 32, epic: 30, legendary: 12, ancient: 4 }
-      : dungeonTier === "elite" ? { common: 10, uncommon: 22, rare: 36, epic: 26, legendary: 6 }
-      : { common: 12, uncommon: 26, rare: 34, epic: 28 };
-  } else if (sourceKind === "elite") w = { common: 20, uncommon: 34, rare: 30, epic: 16 };
-  else if (sourceKind === "rare_dungeon") {
-    w = dungeonTier === "abyss" ? { common: 12, uncommon: 28, rare: 38, epic: 22 } : { common: 22, uncommon: 40, rare: 38 };
-  } else if (sourceKind === "rare") w = { common: 34, uncommon: 40, rare: 26 };
-  else if (sourceKind === "dungeon") {
-    w = dungeonTier === "abyss" ? { common: 18, uncommon: 32, rare: 32, epic: 18 }
-      : dungeonTier === "elite" ? { common: 26, uncommon: 38, rare: 30, epic: 6 }
-      : { common: 35, uncommon: 38, rare: 27 };
-  } else w = { common: 52, uncommon: 34, rare: 14 };
+  if (sourceKind === "boss") w = { uncommon: 16, rare: 24, epic: 26, legendary: 20, ancient: 14 };
+  else if (sourceKind === "chest") w = getDungeonChestRarityWeights();
+  else if (sourceKind === "elite" || sourceKind === "elite_dungeon" || sourceKind === "miniboss")
+    w = { common: 18, uncommon: 32, rare: 28, epic: 16, legendary: 6 };
+  else if (sourceKind === "rare" || sourceKind === "rare_dungeon")
+    w = { common: 30, uncommon: 38, rare: 24, epic: 8 };
+  else w = { common: 52, uncommon: 34, rare: 14 };
   w = applyQualityPenaltyToEquipWeights(w);
   const rarity = weightedPick(w);
   const types = Object.keys(ITEM_TYPES), type = types[Math.floor(Math.random() * types.length)];
@@ -395,7 +388,8 @@ function createMonsterTile(floorIdx, forcedTier = null, forcedId = null, forceMi
   }
   const mId = forcedId || theme.monsters[Math.floor(Math.random() * theme.monsters.length)];
   const base = MONSTERS[mId] || MONSTERS.slime;
-  const tier = forcedTier || (Math.random() < (inDungeon ? 0.24 : 0.16) ? "elite" : "normal");
+  const eliteChance = inDungeon ? (dungeonTier === "abyss" ? 0.36 : dungeonTier === "elite" ? 0.30 : 0.24) : 0.16;
+  const tier = forcedTier || (Math.random() < eliteChance ? "elite" : "normal");
   const hpMult = tier === "elite" ? 2.6 : tier === "rare" ? 1.85 : 1.0;
   const atkMult = tier === "elite" ? 1.7 : tier === "rare" ? 1.35 : 1.0;
   const cdMult = tier === "elite" ? 0.85 : tier === "rare" ? 0.92 : 1.0;
@@ -542,6 +536,14 @@ function resetPushUpVisuals() {
 }
 
 let gateKillDepth = null; // depth whose gate boss was just killed on this board
+function showBossIntro(name, lv) {
+  document.querySelectorAll(".boss-intro").forEach(el => el.remove());
+  const el = document.createElement("div");
+  el.className = "boss-intro";
+  el.innerHTML = `<div class="boss-intro-name">${name}</div><div class="boss-intro-lv">Lv.${lv}</div>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1050);
+}
 function spawnGateBossBoard(floorIdx) {
   gateKillDepth = null;
   const milestoneDepth = milestoneDepthForFloor(floorIdx);
@@ -561,6 +563,7 @@ function spawnGateBossBoard(floorIdx) {
   applyFloorThemeClass(); renderMineGrid(true); updateHUD(); saveState();
   showFloorBanner(`⚠️ ${milestoneDepth}M ${wb.gateBossDepth ? "守門 BOSS" : "世界級 BOSS"}`, `${wb.w}×${wb.h}「${wb.name}」・擊敗後推進至 ${(floorIdx + 1) * 100}m 並開放傳送點！`);
   setTicker(`👑 抵達 ${milestoneDepth}m 守門層！擊敗 ${wb.w}×${wb.h}「${wb.name}」後即可推進至 ${(floorIdx + 1) * 100}m 並開放該層傳送點。`);
+  showBossIntro(wb.name, wb.lv);
   syncCombatBgm();
   return wb;
 }
@@ -609,6 +612,7 @@ function generateMineGrid(forceChest = false) {
     grid[br + 1][bc] = { type: "monster", isBossPart: true, anchorRow: br, anchorCol: bc, id: boss.id };
     grid[br + 1][bc + 1] = { type: "monster", isBossPart: true, anchorRow: br, anchorCol: bc, id: boss.id };
     initialMonsterBudget = Math.max(0, DUNGEON_INIT_MONSTER_CAP - 1);
+    showBossIntro(boss.name, boss.lv);
   }
 
   const freeCells = [];
@@ -804,12 +808,6 @@ function renderBossOverlay() {
     : renderBossSVG();
   return `${targetHtml}<div id="boss-dom-${anc.t.id}" class="boss-entity ${_gate ? "boss-tier-gate" : "boss-tier-world"} ${_sizeCls} ${isTgt ? "is-targeted" : ""} ${anc.t.leapTelegraphed ? "is-leap-crouch" : ""}" style="left:${rc.x}px;top:${rc.y}px;width:${bw}px;height:${bh}px;">
     ${anc.t.skillTelegraphed ? `<div class="boss-charge-ring"></div>` : anc.t.leapTelegraphed ? `<div class="boss-charge-ring leap"></div>` : ""}${_artHtml}
-    <div class="boss-badge" style="${anc.t.isWorldBoss ? 'background:linear-gradient(90deg,#991b1b,#b45309,#991b1b);border-color:#fde047;font-size:11px;' : ''}">Lv.${anc.t.lv} ${anc.t.gateBossDepth ? `${anc.t.gateBossDepth}m守門(${anc.t.w}×${anc.t.h})` : anc.t.isWorldBoss ? '世界BOSS(3×3)' : 'BOSS'}・${anc.t.name}</div>
-    <div class="skill-pips" style="top:19px;">
-      <span class="skill-pip ${pipCount >= 1 || isSkillNext ? pipCls : ""}"></span>
-      <span class="skill-pip ${pipCount >= 2 || isSkillNext ? pipCls : ""}"></span>
-      <span class="skill-pip ${isSkillNext ? pipCls : ""}"></span>
-    </div>
     <div class="tile-hp-bar" style="height:6px;bottom:6px;left:8px;right:8px;"><div class="tile-hp-fill boss" style="width:${pct}%"></div></div>
     <div class="tile-atk-bar" style="bottom:2px;left:10px;right:10px;height:2.5px;"><div class="tile-atk-fill ${barCls}" id="atkbar-${anc.t.id}" style="width:${atkPct}%"></div></div>
   </div>`;
@@ -1303,7 +1301,8 @@ function buildTileInnerHTML(t) {
   if (t.type === "monster") {
     const hpPct = Math.max(0, (t.hp / t.maxHp) * 100), atkPct = Math.max(0, Math.min(100, (1 - t.atkTimer / t.atkCd) * 100));
     const isFlameNext = t.hasFlameCharge && ((t.atkCount || 0) % 3 === 2), fcPips = (t.atkCount || 0) % 3;
-    return `<div class="monster-wrap" id="mon-wrap-${t.id}">
+    const _busy = !!(t.chargingDir || t.merging || t.leapTelegraphed || t.skillTelegraphed);
+    return `<div class="monster-wrap ${_busy ? "" : "monster-breathing"}" id="mon-wrap-${t.id}">
       ${t.tier === "rare" ? `<div class="rare-ring"></div>` : ""}
       ${t.tier === "elite" ? `<div class="elite-rune-ring ${t.hasFlameCharge ? "flame" : ""}"></div>` : ""}
       ${t.isMiniBoss ? `<div class="miniboss-ring"></div>` : ""}
@@ -1314,7 +1313,7 @@ function buildTileInnerHTML(t) {
     ${t.isMiniBoss ? `<div class="tier-badge miniboss">小BOSS</div>` : ""}
     ${t.hasFlameCharge ? `<div class="skill-pips"><span class="skill-pip ${fcPips >= 1 || isFlameNext ? "on" : ""}"></span><span class="skill-pip ${fcPips >= 2 || isFlameNext ? "on" : ""}"></span><span class="skill-pip ${isFlameNext ? "on" : ""}"></span></div>` : ""}
     ${t.chargingDir ? `<div class="charge-telegraph-arrow" style="top:50%;left:50%;">${t.chargingDir.arrow}</div>` : ""}
-    <div class="monster-lv-tag">Lv.${t.lv || 1}</div>
+    ${t.isBossAnchor || t.isMiniBoss ? "" : `<div class="monster-lv-tag">Lv.${t.lv || 1}</div>`}
     <div class="tile-hp-bar"><div class="tile-hp-fill ${t.isMiniBoss ? "boss" : ""}" style="width:${hpPct}%"></div></div>
     <div class="tile-atk-bar"><div class="tile-atk-fill ${isFlameNext ? "flame-ready" : ""}" id="atkbar-${t.id}" style="width:${atkPct}%"></div></div>`;
   }
@@ -1328,7 +1327,7 @@ function buildTileInnerHTML(t) {
     else if (t.lootKind === "relic") icon = renderRelicSVG(Math.round(cellSize * 0.66));
     else if (t.lootKind === "recipe") icon = renderRecipeSVG(Math.round(cellSize * 0.62));
     else if (t.lootKind === "key") icon = renderKeySVG(Math.round(cellSize * 0.72));
-    else if (t.lootKind === "pet" && t.pet) icon = `<span class="loot-pet-icon" data-rarity="${t.pet.rarity}">${PET_TYPES[t.pet.type].icon}</span>`;
+    else if (t.lootKind === "pet" && t.pet) icon = `<span class="loot-pet-icon" data-rarity="${t.pet.rarity}">${petIconHtml(t.pet.type)}</span>`;
     const pillar = (isAncient || isKey) ? `<div class="ancient-light-pillar ${isKey ? "key" : ""}"></div><div class="ancient-aura-ring"></div><div class="ancient-mote" style="left:24%;bottom:22%;--mx:-7px;--mdur:1.6s;--mdelay:0s;"></div><div class="ancient-mote" style="left:70%;bottom:26%;--mx:8px;--mdur:1.8s;--mdelay:0.7s;"></div>` : "";
     return `${pillar}<div class="loot-rarity-glow ${t.rarity || "common"}"></div><div class="loot-bob">${icon}</div>${t.qty && t.qty > 1 ? `<div class="loot-qty">×${t.qty}</div>` : ""}${isKey ? `<div class="chest-badge ready" style="top:-3px;">🔑鑰匙</div>` : ""}${t.lootKind === "pet" ? `<div class="chest-badge pet-drop-badge" style="top:-3px;">🐾寵物</div>` : ""}`;
   }
@@ -2956,7 +2955,7 @@ function renderPetCompanion(snap = false) {
   if (el.dataset.petKey !== petKey) {
     el.dataset.petKey = petKey;
     el.dataset.rarity = pet.rarity;
-    el.innerHTML = `<span class="pet-tag">${PET_TYPES[pet.type].name}</span><span class="pet-flip"><span class="pet-body">${PET_TYPES[pet.type].icon}</span></span>`;
+    el.innerHTML = `<span class="pet-flip"><span class="pet-body">${petIconHtml(pet.type, "pet-icon-img pet-field-img")}</span></span>`;
   }
   el.classList.remove("is-hidden");
   el.classList.toggle("is-casting", petState.mode === "cast");
@@ -3147,7 +3146,7 @@ function petFinishCast(now) {
   } else if (kind === "cleanse") {
     clearPlayerDebuffs(); clearPlayerStun(); updateDebuffOverlays();
     spawnFloatText(petState.r, petState.c, "🛡️ 淨化！", "bonus", 0, -14);
-    setTicker("🐢 守護小龜淨化了所有負面狀態！");
+    setTicker("🐢 水水淨化了所有負面狀態！");
   }
   renderPetCompanion();
 }
@@ -3794,7 +3793,7 @@ function enterFloor(floorIdx) {
   commitPendingChestRewardIfAny();
   const th = FLOOR_THEMES[floorIdx];
   AudioEngine.playPushUp();
-  runScreenTransition("mine", `前往 ${th.bannerTitle}`, "正在下降至礦區岩層…", 820, () => {
+  runScreenTransition("village", "前進深淵", rollVillageReturnTip(), 2000, () => {
     isDead = false; inGame = true; inDungeon = false; currentFloorIdx = floorIdx;
     currentDepth = FLOOR_THEMES[floorIdx].startDepth;
     document.getElementById("lobby-screen").classList.add("hidden");
@@ -3872,7 +3871,7 @@ function renderLobby() {
   document.getElementById("floor-list").innerHTML = FLOOR_THEMES.map((th, i) => {
     const unlocked = i === 0 || (state.floorProgress[i - 1] || 0) >= 100 || state.maxDepth >= th.startDepth;
     const prog = Math.min(100, state.floorProgress[i] || 0);
-    return `<button class="floor-card" ${unlocked ? "" : "disabled"} onclick="enterFloor(${i})"><div class="floor-left"><div class="floor-title">${th.bannerTitle}</div><div class="floor-desc">${th.bannerSub}</div></div><div class="floor-right">${unlocked ? `<div class="floor-prog">${i < 8 ? `進度 ${prog}/100m` : "終極深淵"}</div><div class="floor-enter-tag">進入開採</div>` : `<div class="floor-lock-tag">🔒 需前層 100m</div>`}</div></button>`;
+    return `<button class="floor-card" ${unlocked ? "" : "disabled"} onclick="enterFloor(${i})"><div class="floor-left"><div class="floor-title">${th.bannerTitle}</div><div class="floor-desc">礦脈：Lv.${Math.min(...th.veinLv)}~Lv.${Math.max(...th.veinLv)} 怪物：Lv.${th.monsterLv[0]}~Lv.${th.monsterLv[1]}</div></div><div class="floor-right">${unlocked ? `<div class="floor-prog">${i < 8 ? `進度 ${prog}/100m` : "終極深淵"}</div><div class="floor-enter-tag">進入開採</div>` : `<div class="floor-lock-tag">🔒 需前層 100m</div>`}</div></button>`;
   }).join("");
 }
 

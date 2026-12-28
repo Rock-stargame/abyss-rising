@@ -433,17 +433,47 @@ function createBossAnchorTile(floorIdx) {
   };
 }
 
+// Gate bosses (batch 1): single-phase only, no Phase 2 yet.
+// Every board advances 10m; reaching 90/190/290m always spawns the gate
+// boss, every time the player arrives at that layer again.
+const GATE_BOSSES = {
+  90:  { depth: 90,  floorIdx: 0, name: "裂岩巨像",   w: 3, h: 3, cssClass: "gate-boss-90",  skill: "slam",   skillName: "碎地重錘", img: "https://i.ibb.co/rKQkqfvc/image.png" },
+  190: { depth: 190, floorIdx: 1, name: "熔鐵看守者", w: 3, h: 3, cssClass: "gate-boss-190", skill: "charge", skillName: "火焰衝鋒", img: "https://i.ibb.co/wr25HL3c/image.png" },
+  290: { depth: 290, floorIdx: 2, name: "掘墓織網者", w: 2, h: 2, cssClass: "gate-boss-290", skill: "web",    skillName: "蛛網纏繞", img: "https://i.ibb.co/b5kqdLTr/image.png" },
+};
+const gateBossImgReady = {};
+function preloadGateBossImages() {
+  if (typeof Image === "undefined") return;
+  for (const gate of Object.values(GATE_BOSSES)) {
+    if (!gate.img || gateBossImgReady[gate.depth]) continue;
+    const im = new Image();
+    im.onload = () => { gateBossImgReady[gate.depth] = true; renderBossOverlay(); };
+    im.onerror = () => { gateBossImgReady[gate.depth] = false; };
+    im.src = gate.img;
+  }
+}
+preloadGateBossImages();
+function gateBossForFloor(floorIdx) {
+  return Object.values(GATE_BOSSES).find(g => g.floorIdx === floorIdx) || null;
+}
+function milestoneDepthForFloor(floorIdx) {
+  // Every board advances 10m; the 90/190/290m board is the gate boss.
+  // Killing it lets the next push reach the next hundred (100/200/300m).
+  return floorIdx * 100 + 90;
+}
 function createWorldBossTile(floorIdx) {
   const theme = FLOOR_THEMES[Math.max(0, Math.min(FLOOR_THEMES.length - 1, floorIdx))];
-  const milestoneDepth = (floorIdx + 1) * 100 - 10;
+  const gate = gateBossForFloor(floorIdx);
+  const milestoneDepth = milestoneDepthForFloor(floorIdx);
   const scale = (2.6 + floorIdx * 0.85) * theme.hpScale;
   const maxHp = Math.round(BOSS_TEMPLATE.baseHp * scale * MONSTER_STRENGTH_MULT);
   return {
     type: "monster", id: nextUid(), monsterId: BOSS_TEMPLATE.id,
-    name: `世界王・${theme.name}霸主`, lv: theme.monsterLv[1] + 5,
+    name: gate ? gate.name : `世界王・${theme.name}霸主`, lv: theme.monsterLv[1] + 5,
     tier: "boss", isBoss: true, isBossAnchor: true, isWorldBoss: true,
+    gateBossDepth: gate ? gate.depth : null, gatePhase: 1, gateSkillCount: 0,
     worldBossFloorIdx: floorIdx, worldBossDepth: milestoneDepth,
-    isMiniBoss: false, w: 3, h: 3, hp: maxHp, maxHp,
+    isMiniBoss: false, w: gate ? gate.w : 3, h: gate ? gate.h : 3, hp: maxHp, maxHp,
     atk: Math.round(BOSS_TEMPLATE.baseAtk * (1.45 + floorIdx * 0.35) * theme.atkScale * MONSTER_STRENGTH_MULT * BOSS_DMG_MULT),
     atkCd: 2.1, atkTimer: 1.8,
     exp: Math.round(BOSS_TEMPLATE.exp * (2.2 + floorIdx * 0.6)),
@@ -511,6 +541,36 @@ function resetPushUpVisuals() {
   if (al) al.innerHTML = ""; if (st) st.innerHTML = "";
 }
 
+function spawnGateBossBoard(floorIdx) {
+  const milestoneDepth = milestoneDepthForFloor(floorIdx);
+  currentDepth = milestoneDepth;
+  if (currentDepth > state.maxDepth) state.maxDepth = currentDepth;
+  state.floorProgress[floorIdx] = Math.max(state.floorProgress[floorIdx] || 0, 90);
+  grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) grid[r][c] = createVeinTile(floorIdx);
+  const br = 2, bc = 1;
+  preloadGateBossImages();
+  const wb = createWorldBossTile(floorIdx);
+  grid[br][bc] = wb;
+  for (let dr = 0; dr < wb.h; dr++) for (let dc = 0; dc < wb.w; dc++) {
+    if (dr === 0 && dc === 0) continue;
+    grid[br + dr][bc + dc] = { type: "monster", isBossPart: true, anchorRow: br, anchorCol: bc, id: wb.id };
+  }
+  applyFloorThemeClass(); renderMineGrid(true); updateHUD(); saveState();
+  showFloorBanner(`⚠️ ${milestoneDepth}M ${wb.gateBossDepth ? "守門 BOSS" : "世界級 BOSS"}`, `${wb.w}×${wb.h}「${wb.name}」・擊敗後推進至 ${(floorIdx + 1) * 100}m 並開放傳送點！`);
+  setTicker(`👑 抵達 ${milestoneDepth}m 守門層！擊敗 ${wb.w}×${wb.h}「${wb.name}」後即可推進至 ${(floorIdx + 1) * 100}m 並開放該層傳送點。`);
+  syncCombatBgm();
+  return wb;
+}
+function maybeSpawnGateBossOnBoard() {
+  if (inDungeon || isDead) return false;
+  const gate = gateBossForFloor(currentFloorIdx);
+  if (!gate) return false;
+  if (currentDepth < gate.depth || currentDepth >= gate.depth + 10) return false;
+  if (grid.flat().some(t => t && t.isBossAnchor)) return false;
+  spawnGateBossBoard(currentFloorIdx);
+  return true;
+}
 function generateMineGrid(forceChest = false) {
   commitPendingChestRewardIfAny();
   resetPushUpVisuals();
@@ -530,6 +590,7 @@ function generateMineGrid(forceChest = false) {
   const theme = FLOOR_THEMES[Math.max(0, Math.min(FLOOR_THEMES.length - 1, currentFloorIdx))];
 
   if (!inDungeon) {
+    if (maybeSpawnGateBossOnBoard()) return;
     const minLv = Math.min(...theme.veinLv);
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) grid[r][c] = createVeinTile(currentFloorIdx, minLv);
     applyFloorThemeClass(); renderMineGrid(true); updateHUD();
@@ -731,12 +792,16 @@ function renderBossOverlay() {
       <div class="boss-leap-target-tag">⚠️ 躍擊落點・暈2秒</div>
     </div>`;
   }
-  const _artHtml = anc.t.isBig2x2
+  const _gate = anc.t.gateBossDepth ? GATE_BOSSES[anc.t.gateBossDepth] : null;
+  const _sizeCls = `boss-${_bwTiles}x${_bhTiles}`;
+  const _artHtml = _gate
+    ? `<div class="gate-boss-art boss-tier-gate ${_sizeCls} ${_gate.cssClass} ${gateBossImgReady[_gate.depth] ? "has-img" : ""}" aria-hidden="true"><span class="gate-boss-core"></span><img class="gate-boss-img" src="${_gate.img}" alt="" draggable="false" onload="this.parentElement.classList.add('has-img')" onerror="this.remove()" /></div>`
+    : anc.t.isBig2x2
     ? `<div class="monster-wrap" style="width:86%;height:86%;">${renderMonsterSVG(anc.t.monsterId, anc.t.tier, !!anc.t.isMiniBoss)}</div>`
     : renderBossSVG();
-  return `${targetHtml}<div id="boss-dom-${anc.t.id}" class="boss-entity ${isTgt ? "is-targeted" : ""} ${anc.t.leapTelegraphed ? "is-leap-crouch" : ""}" style="left:${rc.x}px;top:${rc.y}px;width:${bw}px;height:${bh}px;">
+  return `${targetHtml}<div id="boss-dom-${anc.t.id}" class="boss-entity ${_gate ? "boss-tier-gate" : "boss-tier-world"} ${_sizeCls} ${isTgt ? "is-targeted" : ""} ${anc.t.leapTelegraphed ? "is-leap-crouch" : ""}" style="left:${rc.x}px;top:${rc.y}px;width:${bw}px;height:${bh}px;">
     ${anc.t.skillTelegraphed ? `<div class="boss-charge-ring"></div>` : anc.t.leapTelegraphed ? `<div class="boss-charge-ring leap"></div>` : ""}${_artHtml}
-    <div class="boss-badge" style="${anc.t.isWorldBoss ? 'background:linear-gradient(90deg,#991b1b,#b45309,#991b1b);border-color:#fde047;font-size:11px;' : ''}">Lv.${anc.t.lv} ${anc.t.isWorldBoss ? '世界BOSS(3×3)' : 'BOSS'}・${anc.t.name}</div>
+    <div class="boss-badge" style="${anc.t.isWorldBoss ? 'background:linear-gradient(90deg,#991b1b,#b45309,#991b1b);border-color:#fde047;font-size:11px;' : ''}">Lv.${anc.t.lv} ${anc.t.gateBossDepth ? `${anc.t.gateBossDepth}m守門(${anc.t.w}×${anc.t.h})` : anc.t.isWorldBoss ? '世界BOSS(3×3)' : 'BOSS'}・${anc.t.name}</div>
     <div class="skill-pips" style="top:19px;">
       <span class="skill-pip ${pipCount >= 1 || isSkillNext ? pipCls : ""}"></span>
       <span class="skill-pip ${pipCount >= 2 || isSkillNext ? pipCls : ""}"></span>
@@ -901,6 +966,8 @@ function spawnSpellToCameraFx(kind, r, c) {
 
 function clearPlayerDebuffs() {
   playerBurnMs = 0; playerBurnTick = 0;
+  if (typeof playerBurnDmg !== "undefined") playerBurnDmg = 0;
+  if (typeof clearWebSeal === "function") clearWebSeal();
   playerPoisonMs = 0; playerPoisonTick = 0;
   playerSilenceMs = 0; playerSlowMs = 0;
   updateDebuffOverlays();
@@ -1262,6 +1329,7 @@ function buildTileInnerHTML(t) {
     const pillar = (isAncient || isKey) ? `<div class="ancient-light-pillar ${isKey ? "key" : ""}"></div><div class="ancient-aura-ring"></div><div class="ancient-mote" style="left:24%;bottom:22%;--mx:-7px;--mdur:1.6s;--mdelay:0s;"></div><div class="ancient-mote" style="left:70%;bottom:26%;--mx:8px;--mdur:1.8s;--mdelay:0.7s;"></div>` : "";
     return `${pillar}<div class="loot-rarity-glow ${t.rarity || "common"}"></div><div class="loot-bob">${icon}</div>${t.qty && t.qty > 1 ? `<div class="loot-qty">×${t.qty}</div>` : ""}${isKey ? `<div class="chest-badge ready" style="top:-3px;">🔑鑰匙</div>` : ""}${t.lootKind === "pet" ? `<div class="chest-badge pet-drop-badge" style="top:-3px;">🐾寵物</div>` : ""}`;
   }
+  if (t.type === "cocoon") return `<div class="gate-cocoon" aria-hidden="true"><span class="gate-cocoon-core"></span></div><div class="chest-badge pet-drop-badge" style="top:-3px;">🕸️繭</div>`;
   if (t.type === "dynamite") return `<div class="${t.armed ? "dyn-armed" : ""}" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;">${renderDynamiteSVG()}</div>`;
   if (t.type === "portal") {
     if (t.kind === "enter") {
@@ -1301,7 +1369,7 @@ function renderMineGrid(skipAnim = false) {
     cell.className = "tile"; cell.dataset.r = r; cell.dataset.c = c;
     if (t) cell.dataset.id = t.id;
     if (!t || t.type === "empty" || t.isBossPart || t.isBossAnchor) { mg.appendChild(cell); continue; }
-    if (autoTarget && autoTarget.id === t.id) cell.classList.add("is-targeted");
+    if (autoTarget && autoTarget.id === t.id && !t.isBossAnchor && !t.isBossPart) cell.classList.add("is-targeted");
     if (t.type === "vein" && t.isSpecial) cell.classList.add("special-vein");
     if (t.type === "monster") {
       if (t.tier === "rare") cell.classList.add("monster-rare");
@@ -1429,30 +1497,18 @@ function executePushUpAdvance() {
   const arrowLayer = document.getElementById("pushup-arrow-layer"); if (arrowLayer) arrowLayer.innerHTML = "";
   const prevFloorIdx = currentFloorIdx;
   const rawNextDepth = currentDepth + PUSH_UP_DEPTH_STEP;
-  const milestoneDepth = (prevFloorIdx + 1) * 100 - 10;
-  const unclearedBoss = (prevFloorIdx < FLOOR_THEMES.length - 1) && !(state.worldBossCleared && state.worldBossCleared[prevFloorIdx]);
-  const hitMilestone = unclearedBoss && (
-    (currentDepth < milestoneDepth && rawNextDepth >= milestoneDepth) ||
-    (currentDepth === milestoneDepth)
-  );
+  const milestoneDepth = milestoneDepthForFloor(prevFloorIdx);
+  const _gateHere = gateBossForFloor(prevFloorIdx);
+  // Gate bosses respawn every time the player reaches their layer again.
+  const unclearedBoss = (prevFloorIdx < FLOOR_THEMES.length - 1) &&
+    (_gateHere ? true
+               : !(state.worldBossCleared && state.worldBossCleared[prevFloorIdx]));
+  const hitMilestone = unclearedBoss &&
+    rawNextDepth >= milestoneDepth &&
+    currentDepth < milestoneDepth + PUSH_UP_DEPTH_STEP;
   if (hitMilestone) {
     pushUpLock = false;
-    currentDepth = milestoneDepth;
-    if (currentDepth > state.maxDepth) state.maxDepth = currentDepth;
-    state.floorProgress[prevFloorIdx] = Math.max(state.floorProgress[prevFloorIdx] || 0, 90);
-    grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) grid[r][c] = createVeinTile(prevFloorIdx);
-    const br = 2, bc = 1;
-    const wb = createWorldBossTile(prevFloorIdx);
-    grid[br][bc] = wb;
-    for (let dr = 0; dr < 3; dr++) for (let dc = 0; dc < 3; dc++) {
-      if (dr === 0 && dc === 0) continue;
-      grid[br + dr][bc + dc] = { type: "monster", isBossPart: true, anchorRow: br, anchorCol: bc, id: wb.id };
-    }
-    applyFloorThemeClass(); renderMineGrid(true); updateHUD(); saveState();
-    showFloorBanner(`⚠️ ${milestoneDepth}M 世界級 BOSS`, `3×3「${wb.name}」・擊敗後解鎖下一階層！`);
-    setTicker(`👑 抵達 ${milestoneDepth}m！必須擊敗 3×3 世界級 BOSS 才能進入下一階層。`);
-    syncCombatBgm();
+    spawnGateBossBoard(prevFloorIdx);
     return;
   }
   const nextDepth = rawNextDepth;
@@ -2131,12 +2187,19 @@ function handleEnemyKilled(r, c, t) {
     if (t.isWorldBoss) {
       if (!state.worldBossCleared) state.worldBossCleared = {};
       state.worldBossCleared[t.worldBossFloorIdx] = true;
-      showToast(`👑 已擊敗 ${t.worldBossDepth}m 世界級 BOSS！解鎖下一階層！`);
-      setTicker(`👑 世界級 BOSS「${t.name}」已被擊敗！現在可推進至下一個階層。`);
+      if (t.gateBossDepth) {
+        const nextHundred = (t.worldBossFloorIdx + 1) * 100;
+        showToast(`👑 已擊敗守門 BOSS「${t.name}」！推進至 ${nextHundred}m 開放傳送點！`);
+        setTicker(`👑 守門 BOSS「${t.name}」已被擊敗！推升至 ${nextHundred}m 後開放該層傳送點；再次到達本層時牠會再次出現。`);
+      } else {
+        showToast(`👑 已擊敗 ${t.worldBossDepth}m 世界級 BOSS！解鎖下一階層！`);
+        setTicker(`👑 世界級 BOSS「${t.name}」已被擊敗！現在可推進至下一個階層。`);
+      }
     }
   }
   else grid[r][c] = createEmptyTile();
   if (isBoss) resetBossLeapState(t);
+  if (t.gateBossDepth) clearGateBossEffects(t.id);
   const baseEq = isBoss ? 0.325
     : isMini ? (0.14 * ELITE_MINIBOSS_EQUIP_DROP_MULT)
     : t.tier === "elite" ? ((inDungeon ? 0.26 : 0.19) * ELITE_MINIBOSS_EQUIP_DROP_MULT)
@@ -2236,7 +2299,9 @@ function hitEnemyAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false, t
   r = resolved.row; c = resolved.col;
   const t = resolved.tile;
   const isCrit = Math.random() < 0.14;
-  const dmg = Math.max(1, Math.round(getHeroStats().atk * dmgMult * (isCrit ? 1.65 : 1.0)));
+  const _heroAtk = getHeroStats().atk;
+  let dmg = Math.max(1, Math.round((Number.isFinite(_heroAtk) && _heroAtk > 0 ? _heroAtk : 10) * dmgMult * (isCrit ? 1.65 : 1.0)));
+  if (t.gateBossDepth === 290 && gateCocoonsAlive(t.id) > 0) dmg = Math.max(1, Math.round(dmg * 0.70));
   t.hp -= dmg;
   if (isCrit) AudioEngine.playCritSlash();
   else if (!skipRage) AudioEngine.playSlash(false);
@@ -2338,6 +2403,7 @@ function detonateDynamiteById(id) {
 }
 
 function castCycloneAt(r, c) {
+  if (isWebSealed("cyclone")) { showToast("🕸️ 旋風斬被蛛網封住了！"); return false; }
   if (playerSilenceMs > 0) { showToast(`🚫 技能封鎖中（剩 ${(playerSilenceMs/1000).toFixed(1)}s）`); return false; }
   if (!hasSkill('cyclone')) return false;
   const curRage = getNormalizedRage();
@@ -2360,6 +2426,7 @@ function castCycloneAt(r, c) {
 }
 
 function castIchimonjiAtRow(row) {
+  if (isWebSealed("ichimonji")) { showToast("🕸️ 一文字斬被蛛網封住了！"); return false; }
   if (playerSilenceMs > 0) { showToast(`🚫 技能封鎖中（剩 ${(playerSilenceMs/1000).toFixed(1)}s）`); return false; }
   if (!hasSkill('ichimonji')) return false;
   const curRage = getNormalizedRage();
@@ -2426,6 +2493,122 @@ function castParry() {
   return true;
 }
 
+let playerBurnDmg = 0; // gate-boss burn tick damage; 0 = legacy %maxHp burn
+let webSeal = null; // { target, label, until, timer }
+function clearWebSeal() {
+  if (webSeal && webSeal.timer) clearInterval(webSeal.timer);
+  webSeal = null;
+  document.getElementById("web-seal-overlay")?.remove();
+  const qp = document.getElementById("quick-potion-btn");
+  if (qp) qp.classList.remove("is-web-sealed");
+}
+function isWebSealed(target) {
+  return !!(webSeal && webSeal.target === target && performance.now() < webSeal.until);
+}
+function applyWebSeal() {
+  clearWebSeal();
+  const options = [{ target: "potion", label: "藥水按鈕" }];
+  if (hasSkill("cyclone")) options.push({ target: "cyclone", label: "旋風斬" });
+  if (hasSkill("ichimonji")) options.push({ target: "ichimonji", label: "一文字斬" });
+  const pick = options[Math.floor(Math.random() * options.length)];
+  webSeal = { ...pick, until: performance.now() + 3500, timer: null };
+  const bar = document.getElementById("game-bottom-bar") || document.body;
+  const ov = document.createElement("div");
+  ov.id = "web-seal-overlay";
+  ov.className = "web-seal-overlay";
+  bar.appendChild(ov);
+  if (pick.target === "potion") document.getElementById("quick-potion-btn")?.classList.add("is-web-sealed");
+  const update = () => {
+    const remain = webSeal ? webSeal.until - performance.now() : 0;
+    if (remain <= 0) { clearWebSeal(); setTicker("🕸️ 蛛網鬆脫，封鎖解除！"); return; }
+    ov.textContent = `🕸️ ${pick.label}被蛛網封住 ${(remain / 1000).toFixed(1)}s`;
+  };
+  update();
+  webSeal.timer = setInterval(update, 100);
+  setTicker(`🕸️ 蛛網纏繞！${pick.label}被封住 3.5 秒！`);
+}
+function gateCocoonsAlive(bossId) {
+  let n = 0;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const t = grid[r]?.[c];
+    if (t && t.type === "cocoon" && t.bossId === bossId) n++;
+  }
+  return n;
+}
+function clearGateBossEffects(bossId) {
+  clearWebSeal();
+  playerBurnMs = 0; playerBurnTick = 0; playerBurnDmg = 0;
+  updateDebuffOverlays();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const t = grid[r]?.[c];
+    if (t && t.type === "cocoon" && (!bossId || t.bossId === bossId)) grid[r][c] = createEmptyTile();
+  }
+}
+function spawnGateCocoons(boss) {
+  const spots = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const t = grid[r]?.[c];
+    if (t && t.type === "empty") spots.push([r, c]);
+  }
+  spots.sort(() => Math.random() - 0.5);
+  let placed = 0;
+  for (const [r, c] of spots) {
+    if (placed >= 2) break;
+    grid[r][c] = { type: "cocoon", id: nextUid(), bossId: boss.id };
+    spawnBurst(r, c, "monster", 0.8);
+    placed++;
+  }
+  if (placed) setTicker(`🕸️ 纏絲護盾！場上生成 ${placed} 顆蜘蛛繭，Boss 減傷 30%，點破全部繭解除！`);
+  renderMineGrid(true);
+  return placed;
+}
+function breakCocoonAt(r, c) {
+  const t = grid[r]?.[c];
+  if (!t || t.type !== "cocoon") return;
+  grid[r][c] = createEmptyTile();
+  spawnBurst(r, c, "monster", 1.0);
+  AudioEngine.playBreak("stone");
+  const remain = gateCocoonsAlive(t.bossId);
+  if (remain <= 0) {
+    setTicker("🕸️ 蜘蛛繭全破！纏絲護盾解除，Boss 減傷消失！");
+    showToast("🕸️ 纏絲護盾已解除！");
+  } else setTicker(`🕸️ 點破一顆蜘蛛繭，還剩 ${remain} 顆！`);
+  renderMineGrid(true);
+  applyColumnGravity();
+}
+function executeGateBossSkill(row, col, m, stats) {
+  const gate = GATE_BOSSES[m.gateBossDepth];
+  if (!gate) return false;
+  m.gateSkillCount = (m.gateSkillCount || 0) + 1;
+  if (gate.skill === "slam") {
+    const res = applyIncomingDamage(m.atk * 1.6 - stats.def, 12, row, col, m, "碎地重錘", true);
+    spawnBurst(row + 1, col + 1, "merge-elite", 2.2);
+    spawnFloatText(row, col, "碎地重錘！", "crit", 0, -30);
+    AudioEngine.playExplosion();
+    if (!res.parried) setTicker(`🪨 ${m.name}「碎地重錘」震碎礦渣，造成 ${res.finalDmg} 點傷害！`);
+    return true;
+  }
+  if (gate.skill === "charge") {
+    const res = applyIncomingDamage(m.atk * 1.5 - stats.def, 12, row, col, m, "火焰衝鋒", true);
+    for (let cc = 0; cc < COLS; cc++) spawnGroundFlame(Math.min(ROWS - 1, row + m.h - 1), cc);
+    playerBurnMs = Math.max(playerBurnMs, 3500);
+    playerBurnDmg = Math.max(1, Math.round(m.atk * 0.30));
+    playerBurnTick = 0;
+    updateDebuffOverlays();
+    AudioEngine.playFlameCharge();
+    setTicker(`🔥 ${m.name}「火焰衝鋒」命中！餘燼灼燒 3.5 秒（每秒 ${playerBurnDmg} 傷）！`);
+    return true;
+  }
+  // 290 web: alternate web seal / cocoon shield
+  if (m.gateSkillCount % 2 === 1 || gateCocoonsAlive(m.id) > 0) {
+    applyWebSeal();
+    AudioEngine.playBossCharge();
+  } else {
+    spawnGateCocoons(m);
+    AudioEngine.playBossCharge();
+  }
+  return true;
+}
 function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", isSkill = false, skipVisual = false) {
   const parried = isParryActive();
   const supportPet = getEquippedPet();
@@ -3150,10 +3333,11 @@ function gameTick() {
   updateDebuffOverlays();
   if (playerBurnMs > 0) {
     playerBurnMs = Math.max(0, playerBurnMs - dt * 1000);
+    if (playerBurnMs <= 0) playerBurnDmg = 0;
     playerBurnTick += dt;
     if (playerBurnTick >= 1.0) {
       playerBurnTick = 0;
-      const bDmg = Math.max(2, Math.round(state.maxHp * 0.03));
+      const bDmg = playerBurnDmg > 0 ? playerBurnDmg : Math.max(2, Math.round(state.maxHp * 0.03));
       state.hp = Math.max(0, state.hp - bDmg);
       triggerDotTickFx("burn", bDmg);
       updateHUD(); updateRageAndHpAuras();
@@ -3207,7 +3391,8 @@ function gameTick() {
         setTicker(`⚠️ 警告！${m.name} 蓄力準備「深淵躍擊」（落下重擊＋擊暈2秒）！`);
       } else {
         m.skillTelegraphed = true; AudioEngine.playBossCharge();
-        setTicker(`⚡ 警告！${m.name} 正在蓄力「雷霆滅世息」(2×傷害)！`);
+        const _gateTel = m.gateBossDepth ? GATE_BOSSES[m.gateBossDepth] : null;
+        setTicker(_gateTel ? `⚠️ 警告！${m.name} 正在蓄力「${_gateTel.skillName}」！` : `⚡ 警告！${m.name} 正在蓄力「雷霆滅世息」(2×傷害)！`);
       }
       renderBossOverlay();
     }
@@ -3228,10 +3413,14 @@ function gameTick() {
           return;
         }
         m.skillTelegraphed = false;
+        if (m.gateBossDepth && executeGateBossSkill(e.row, e.col, m, stats)) {
+          renderBossOverlay();
+        } else {
         const res = applyIncomingDamage(m.atk * 2.0 - stats.def, 12, e.row, e.col, m, "雷霆滅世息", true);
         AudioEngine.playBossThunder(); spawnBossThunderVfx();
         if (res.parried) setTicker(`🛡️ 完美招架「${m.name}」雷霆滅世息！減傷 70%（受 ${res.finalDmg} 傷）＋10 怒氣`);
         else setTicker(`⚡ ${m.name} 釋放「雷霆滅世息」造成 ${res.finalDmg} 點巨額傷害！`); renderBossOverlay();
+        }
       } else if (m.hasFlameCharge && isSkillHit) { executeFlameCharge(e.row, e.col, m, stats); return; }
       else {
         const baseM = MONSTERS[m.monsterId];
@@ -3484,6 +3673,7 @@ function setupMinePointerHandlers() {
       if (t.type === "chest") handleChestTap(start.r, start.c, t);
       else if (t.type === "portal" && (!portalId || t.id === portalId)) handlePortalTap(start.r, start.c, t);
       else if (t.type === "loot") { if (collectLootTile(t, start.r, start.c)) { grid[start.r][start.c] = createEmptyTile(); applyColumnGravity(); } }
+      else if (t.type === "cocoon") breakCocoonAt(start.r, start.c);
       else if (t.type === "dynamite") triggerDynamite(start.r, start.c);
       else if (t.type === "vein") { autoTarget = { kind: "vein", row: start.r, col: start.c, id: t.id }; renderMineGrid(true); }
       else if (t.type === "monster") {
@@ -3720,6 +3910,7 @@ function updateQuickPotionBtn() {
 }
 function useQuickPotion() {
   AudioEngine.ensure(); if (!inGame || isDead) return;
+  if (isWebSealed("potion")) { showToast("🕸️ 藥水按鈕被蛛網封住了！"); return; }
   const now = performance.now();
   if (now < potionCdEndAt) {
     showToast(`⏳ 藥水冷卻中（${((potionCdEndAt - now) / 1000).toFixed(1)}s）`);

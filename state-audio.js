@@ -520,6 +520,8 @@ function loadState() {
     state.relics = Array.isArray(parsed.relics) ? parsed.relics.map(r => { if (r.slot === "ring1" || r.slot === "ring2") r.slot = "ring"; return r; }) : [];
     state.warehouseRelics = Array.isArray(parsed.warehouseRelics) ? parsed.warehouseRelics.map(r => { if (r.slot === "ring1" || r.slot === "ring2") r.slot = "ring"; return r; }) : [];
     for (const k of Object.keys(state.equipped)) state.equipped[k] = migrateEquipItem(state.equipped[k]);
+    delete state.gateBossCleared;
+    if (!state.worldBossCleared || typeof state.worldBossCleared !== "object") state.worldBossCleared = {};
     if (!Array.isArray(state.floorProgress)) state.floorProgress = def.floorProgress.slice();
     while (state.floorProgress.length < FLOOR_THEMES.length) state.floorProgress.push(0);
     if (!Array.isArray(state.unlockedRecipes)) state.unlockedRecipes = def.unlockedRecipes.slice();

@@ -4,6 +4,7 @@
  *  17. MODALS + REGAL ANCIENT RELIC RESTORATION SHOWCASE
  * ===================================================================== */
 function showModal(title, bodyHtml, tabsHtml = "", onClose = null, extraBoxClass = "", bgHtml = "") {
+  closeEquippedItemCard();
   const root = document.getElementById("modal-root");
   if (!modalOpen) modalPauseStart = performance.now();
   modalOpen = true; modalOpenedAt = performance.now();
@@ -13,6 +14,7 @@ function showModal(title, bodyHtml, tabsHtml = "", onClose = null, extraBoxClass
   document.getElementById("active-modal-close").onclick = () => { onClose ? onClose() : closeModal(); };
 }
 function closeModal(force = false) {
+  closeEquippedItemCard();
   if (!force && performance.now() - modalOpenedAt < 400) return;
   if (force) clearRelicRevealOverlay();
   if (modalOpen && modalPauseStart > 0 && inGame) { const pausedMs = Math.max(0, performance.now() - modalPauseStart); if (lastAtkTime > 0) lastAtkTime += pausedMs; if (parryEndAt > modalPauseStart) parryEndAt += pausedMs; modalPauseStart = 0; }
@@ -83,7 +85,7 @@ function renderSlotButtonHTML(entry, isSelected, onClickExpr) {
   if (entry.kind === "equip") {
     const eq = entry.equip;
     const _reqOk = state.level >= getEquipTierReqLv(eq);
-    return `<button type="button" class="inv-slot r-border-${eq.rarity} ${isSelected ? "is-selected" : ""}" onclick="${onClickExpr}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}${!_reqOk ? `<span class="inv-lv" style="color:#f87171;border:1px solid rgba(248,113,113,0.7);">L${getEquipTierReqLv(eq)}</span>` : ""}${eq.isNew ? `<span class="inv-new-badge">NEW</span>` : ""}</button>`;
+    return `<button type="button" class="inv-slot r-border-${eq.rarity} ${isSelected ? "is-selected" : ""}" data-rarity="${eq.rarity}" onclick="${onClickExpr}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}${!_reqOk ? `<span class="inv-lv" style="color:#f87171;border:1px solid rgba(248,113,113,0.7);">L${getEquipTierReqLv(eq)}</span>` : ""}${eq.isNew ? `<span class="inv-new-badge">NEW</span>` : ""}</button>`;
   }
   if (entry.kind === "potion") {
     return `<button type="button" class="inv-slot r-border-${entry.potion.rarity} ${isSelected ? "is-selected" : ""}" onclick="${onClickExpr}">${renderPotionSVG(entry.potion.id, 34)}<span class="inv-qty">×${entry.qty}</span></button>`;
@@ -93,10 +95,61 @@ function renderSlotButtonHTML(entry, isSelected, onClickExpr) {
     const canR = state.gold >= cost.gold && Object.entries(cost.mats).every(([k, v]) => getMatCount(k) >= v);
     return `<button type="button" class="inv-slot r-border-ancient ${isSelected ? "is-selected" : ""}" onclick="${onClickExpr}">${renderRelicSVG(34)}<span class="inv-lv">L${entry.relic.itemLevel}</span>${canR ? `<span class="inv-dot"></span>` : ""}</button>`;
   }
+  if (entry.kind === "pet") {
+    const def = PET_TYPES[entry.pet.type];
+    return `<button type="button" class="inv-slot pet-bag-slot ${isSelected ? "is-selected" : ""}" data-rarity="${entry.pet.rarity}" title="${def.petName}" onclick="${onClickExpr}"><span class="pet-bag-icon">${def.icon}</span><span class="inv-lv">${def.name}</span></button>`;
+  }
   if (entry.kind === "scroll") {
     return `<button type="button" class="inv-slot ${isSelected ? "is-selected" : ""}" style="border-color:${entry.scroll.color};" onclick="${onClickExpr}"><span class="inv-slot-emoji" style="font-size:26px;">📜</span><span class="inv-lv">L${entry.scroll.reqLv}</span><span class="inv-qty">×${entry.qty}</span></button>`;
   }
   return "";
+}
+
+
+/* ---- Equipped Item Card (Diablo-style overlay tooltip) ---- */
+function closeEquippedItemCard() {
+  const ov = document.getElementById("equipped-item-overlay");
+  if (ov) ov.remove();
+}
+function openEquippedItemCard(wearSlot) {
+  const eq = state.equipped[wearSlot];
+  if (!eq) { selectedEquipCandUid = null; openEquipSelectModal(wearSlot); return; }
+  closeEquippedItemCard();
+  const rarity = RARITIES[eq.rarity] || RARITIES.common;
+  const affixes = [
+    { label: "攻擊力", cls: "atk", value: eq.atk ? `+${eq.atk}` : "" },
+    { label: "防禦力", cls: "def", value: eq.def ? `+${eq.def}` : "" },
+    { label: "生命值", cls: "hp", value: eq.hp ? `+${eq.hp}` : "" },
+    { label: "攻擊速度", cls: "aspd", value: eq.aspd ? `+${Math.round(eq.aspd * 100)}%` : "" },
+  ].filter(a => a.value);
+  const affixHtml = affixes.length
+    ? affixes.map(a => `<div class="eq-card-row"><span class="eq-card-affix-label">${a.label}</span><span class="eq-card-affix-value eq-affix-${a.cls}">${a.value}</span></div>`).join("")
+    : `<div class="eq-card-row"><span class="eq-card-affix-label">無額外屬性</span><span class="eq-card-affix-value">—</span></div>`;
+  const reqLv = getEquipTierReqLv(eq);
+  const reqUnmet = state.level < reqLv;
+  const ov = document.createElement("div");
+  ov.id = "equipped-item-overlay";
+  ov.className = "eq-card-overlay";
+  ov.innerHTML = `<div class="eq-card" data-rarity="${eq.rarity}" role="dialog" aria-modal="true" aria-label="${eq.name}" style="--eq-rarity-color:${rarity.color};">
+    <button type="button" class="eq-card-close" aria-label="關閉" onclick="closeEquippedItemCard()">×</button>
+    <div class="eq-card-art">${renderEquipIconHTML(eq, "eq-card-img", 84)}</div>
+    <div class="eq-card-name r-${eq.rarity}">${eq.name}</div>
+    <div class="eq-card-req">
+      <div class="eq-card-req-line"></div>
+      <div class="eq-card-req-text${reqUnmet ? " is-unmet" : ""}">需求等級 Lv.${reqLv}</div>
+      <div class="eq-card-req-line"></div>
+    </div>
+    <div class="eq-card-affixes">${affixHtml}
+      <div class="eq-card-row eq-card-power"><span class="eq-card-affix-label">戰力評分</span><span class="eq-card-affix-value eq-affix-power">${calcEquipPower(eq)}</span></div>
+    </div>
+    <div class="eq-card-actions">
+      <button type="button" class="btn-secondary" onclick="closeEquippedItemCard();unequipSlot('${wearSlot}')">卸下</button>
+      <button type="button" class="btn-primary" onclick="closeEquippedItemCard();selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">更換裝備</button>
+      <button type="button" class="btn-secondary" onclick="closeEquippedItemCard()">關閉</button>
+    </div>
+  </div>`;
+  ov.addEventListener("click", (e) => { if (e.target === ov) closeEquippedItemCard(); });
+  document.body.appendChild(ov);
 }
 
 /* ---- Character Modal ---- */
@@ -132,7 +185,13 @@ function openCharModal(tab = "equip") {
   const slotCard = (wearSlot) => {
     const eq = state.equipped[wearSlot], lbl = WEAR_SLOT_NAMES[wearSlot];
     if (!eq) return `<button class="equip-slot" onclick="selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">${SLOT_LINE_SVGS[wearSlot] || ""}<div class="s-label" style="opacity:0.65;">${lbl}</div><div class="s-lv" style="opacity:0.42;">未裝備</div></button>`;
-    return `<button class="equip-slot" onclick="selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">${renderEquipIconHTML(eq, "equip-slot-img", 42)}<div class="s-name r-${eq.rarity}">${eq.name}</div></button>`;
+    return `<button class="equip-slot" data-rarity="${eq.rarity}" aria-label="查看${lbl}：${eq.name}" onclick="openEquippedItemCard('${wearSlot}')">${renderEquipIconHTML(eq, "equip-slot-img", 42)}<div class="s-name r-${eq.rarity}">${eq.name}</div></button>`;
+  };
+  const petSlotCard = () => {
+    const pet = getEquippedPet();
+    if (!pet) return `<button class="equip-slot pet-slot" onclick="openPetModal()" aria-label="寵物裝備欄（未裝備）"><div class="pet-slot-egg">🥚</div><div class="s-label">寵物</div><div class="s-lv" style="opacity:0.55;">未裝備</div></button>`;
+    const def = PET_TYPES[pet.type];
+    return `<button class="equip-slot pet-slot" data-rarity="${pet.rarity}" onclick="openPetModal()" aria-label="寵物：${pet.name}"><div class="pet-slot-icon">${def.icon}</div><div class="s-name r-${pet.rarity}">${pet.name}</div><div class="s-lv">${def.name}</div></button>`;
   };
   showModal("人物・裝備", `
     <div class="char-hero-row">
@@ -141,14 +200,87 @@ function openCharModal(tab = "equip") {
         <div>等級：<b style="color:#fde68a;">Lv.${state.level}</b></div><div>生命：<b style="color:#fb7185;">${Math.round(state.hp)}/${state.maxHp}</b></div>
         <div>攻擊：<b style="color:#fbbf24;">${st.atk}</b></div><div>防禦：<b style="color:#93c5fd;">${st.def}</b></div>
         <div>攻速CD：<b style="color:#86efac;">${st.cd.toFixed(2)}s</b></div><div>怒氣：<b style="color:#f59e0b;">${getNormalizedRage()}/${MAX_RAGE}</b></div>
+        <div>最深深度：<b style="color:#7dd3fc;">${state.maxDepth}m</b></div><div>寵物：<b style="color:#fde68a;">${getEquippedPet() ? getEquippedPet().name : "未裝備"}</b></div>
       </div>
     </div>
     <div class="equip-grid-3x4">
       <div class="equip-slot center-spacer"><div class="s-label">深淵冒險者</div></div>${slotCard("helmet")}<div class="equip-slot center-spacer"><div class="s-label">戰力總評</div><div class="s-name" style="color:#fde047;">${Math.round(st.atk * 3 + st.def * 2 + st.maxHp * 0.2)}</div></div>
       ${slotCard("weapon")}${slotCard("armor")}${slotCard("gloves")}
       ${slotCard("ring1")}${slotCard("pants")}${slotCard("ring2")}
-      <button class="equip-slot pickaxe-slot" onclick="openPickaxeUpgradeModal()"><div style="font-size:32px;">⛏️</div><div class="s-name" style="color:${(PICKAXE_TIERS[state.pickaxeLv]||PICKAXE_TIERS[1]).color};">${(PICKAXE_TIERS[state.pickaxeLv]||PICKAXE_TIERS[1]).name}</div><div class="s-lv">第${state.pickaxeLv}階・攻+${pb.atk}</div></button>${slotCard("boots")}<div class="equip-slot center-spacer"><div class="s-label">最深深度</div><div class="s-name" style="color:#7dd3fc;">${state.maxDepth}m</div></div>
+      <button class="equip-slot pickaxe-slot" onclick="openPickaxeUpgradeModal()"><div style="font-size:32px;">⛏️</div><div class="s-name" style="color:${(PICKAXE_TIERS[state.pickaxeLv]||PICKAXE_TIERS[1]).color};">${(PICKAXE_TIERS[state.pickaxeLv]||PICKAXE_TIERS[1]).name}</div><div class="s-lv">第${state.pickaxeLv}階・攻+${pb.atk}</div></button>${slotCard("boots")}${petSlotCard()}
     </div>`, tabsHtml);
+}
+
+
+function petCardHtml(pet, actionHtml) {
+  const def = PET_TYPES[pet.type], rar = RARITIES[pet.rarity];
+  return `<div class="pet-card" data-rarity="${pet.rarity}">
+    <div class="pet-card-icon">${def.icon}</div>
+    <div class="pet-card-info">
+      <div class="pet-card-name r-${pet.rarity}">${def.petName} <span class="pet-card-rarity">${rar.name}・${def.name}</span></div>
+      <div class="pet-card-effect pet-card-effect-gold">${pet.type === "buff" ? "增加人物攻擊力20%" : def.effect}</div>
+      <div class="pet-card-effect">寵物攻擊力：人物攻擊力的${(petDamagePct(pet) * 100).toFixed(1).replace(/\.0$/, "")}%傷害</div>
+      <div class="pet-card-effect">自動拾取礦物</div>
+    </div>
+    ${actionHtml}
+  </div>`;
+}
+function sortedPetEntries() {
+  return petBagList().map((pet, index) => ({ pet, index }))
+    .sort((a, b) => (RARITIES[b.pet.rarity]?.order || 0) - (RARITIES[a.pet.rarity]?.order || 0));
+}
+function openPetModal() {
+  const equipped = getEquippedPet();
+  const entries = sortedPetEntries();
+  const equippedHtml = equipped
+    ? petCardHtml(equipped, `<button class="btn-secondary" onclick="unequipPet('petModal')">卸下</button>`)
+    : `<div class="pet-empty"><div class="pet-slot-egg pet-empty-egg">🥚</div><div>寵物裝備欄未裝備</div>
+       <div class="pet-empty-hint">寵物先放入背包「道具」欄，不會自動生效；<br>從下方或道具欄裝備後才會生效。</div></div>`;
+  const cards = entries.map(({ pet, index }) =>
+    petCardHtml(pet, `<button class="btn-primary" onclick="equipPetAt(${index},'petModal')">裝備</button>`)).join("");
+  showModal("🐾 寵物裝備欄", `
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <button class="btn-secondary" style="padding:5px 11px;" onclick="openCharModal('equip')">← 返回人物欄</button>
+      <span style="font-size:11.5px;color:#d8c4b0;">道具欄 <b>${countBagTabUsedSlots("props")} / ${BAG_MAX_SLOTS}</b> 格</span>
+    </div>
+    <div class="inv-section-lbl"><span>裝備中（生效）</span></div>
+    ${equippedHtml}
+    <div class="inv-section-lbl"><span>道具欄寵物（未生效，每隻佔 1 格）</span></div>
+    ${entries.length ? `<div class="pet-card-list">${cards}</div>`
+      : `<div class="inv-detail-empty">道具欄裡沒有寵物。冒險中連結 4 個以上同種礦物並敲破時，有機率掉落寵物；連結越多機率越高，樓層越深稀有度越好。</div>`}
+    <div class="pet-test-row"><button class="btn-secondary" onclick="grantTestPet()">🧪 測試：隨機獲得一隻寵物（進道具欄）</button></div>
+  `, "", () => openCharModal("equip"));
+}
+function refreshAfterPetChange(returnTo) {
+  petState.mode = "patrol"; petState.path = []; petState.castKind = null;
+  saveState(); updatePetBuffBar(true);
+  if (returnTo === "bag") openBagModal("props");
+  else openPetModal();
+}
+function equipPetAt(index, returnTo = "petModal") {
+  const pet = petBagList()[index];
+  if (!pet) return;
+  const old = getEquippedPet();
+  // Taking this pet out frees its props slot, so the old pet always fits back.
+  removePetFromBagAt(index);
+  if (old) petBagList().push(old);
+  state.equippedPet = pet;
+  AudioEngine.playEquip();
+  showToast(`${PET_TYPES[pet.type].icon} 已裝備「${pet.name}」（${PET_TYPES[pet.type].name}），效果生效`);
+  refreshAfterPetChange(returnTo);
+}
+function unequipPet(returnTo = "petModal") {
+  const old = getEquippedPet();
+  if (!old) return;
+  if (!canAddPetToBag()) {
+    showBagFullCenterToast("道具欄已滿");
+    return;
+  }
+  petBagList().push(old);
+  state.equippedPet = null;
+  hidePetCompanion();
+  showToast(`🐾 已卸下「${old.name}」，回到道具欄並停用效果`);
+  refreshAfterPetChange(returnTo);
 }
 
 function openEquipSelectModal(wearSlot) {
@@ -413,6 +545,24 @@ function transferWarehouseItem(src, kind, id, qty) {
 }
 
 /* ---- Merchant Modal ---- */
+const PET_SELL_BASE_BY_RARITY = { common: 60, uncommon: 140, rare: 320, epic: 650, legendary: 1400, ancient: 3000 };
+function calcPetSellPrice(pet) {
+  const basePrice = PET_SELL_BASE_BY_RARITY[pet.rarity] || PET_SELL_BASE_BY_RARITY.common;
+  return Math.max(1, Math.round(basePrice * (0.75 + petDamagePct(pet))));
+}
+function sellPetAt(index) {
+  const pet = petBagList()[index];
+  if (!pet) return;
+  const price = calcPetSellPrice(pet);
+  removePetFromBagAt(index);
+  state.gold += price;
+  selectedMerchKey = null;
+  AudioEngine.playCoinCascade();
+  saveState();
+  updatePetBuffBar(true);
+  showToast(`出售${RARITIES[pet.rarity].name}寵物「${pet.name}」+${price} 金幣`);
+  openMerchantModal("misc");
+}
 function openMerchantModal(tab = "equip") {
   const tabsHtml = `<div class="modal-tabs"><button class="modal-tab ${tab==="equip"?"active":""}" onclick="selectedMerchKey=null;openMerchantModal('equip')">裝備</button><button class="modal-tab ${tab==="ores"?"active":""}" onclick="selectedMerchKey=null;openMerchantModal('ores')">礦產</button><button class="modal-tab ${tab==="misc"?"active":""}" onclick="selectedMerchKey=null;openMerchantModal('misc')">雜貨</button><button class="modal-tab ${tab==="scrolls"?"active":""}" onclick="selectedMerchKey=null;openMerchantModal('scrolls')">技能卷</button><button class="modal-tab ${tab==="pickaxes"?"active":""}" onclick="selectedMerchKey=null;openMerchantModal('pickaxes')">十字鎬</button></div>`;
   if (tab === "ores") {
@@ -424,12 +574,29 @@ function openMerchantModal(tab = "equip") {
     showModal("村莊商人・礦產收購", `<div class="inv-grid">${gridHtml}</div><div class="inv-detail-panel">${detailHtml}</div>`, tabsHtml); return;
   }
   if (tab === "misc") {
-    const list = [...Object.values(POTIONS).map(p => ({ key: "p_" + p.id, kind: "potion", obj: p, cnt: state.potions[p.id] || 0 })), ...state.relics.map(r => ({ key: "r_" + r.uid, kind: "relic", obj: r, cnt: 1 }))];
+    const equippedPet = getEquippedPet();
+    const list = [...Object.values(POTIONS).map(p => ({ key: "p_" + p.id, kind: "potion", obj: p, cnt: state.potions[p.id] || 0 })),
+      ...petBagList().map((pet, index) => ({ key: "pet_" + index, kind: "pet", obj: pet, index, cnt: 1 })),
+      ...(equippedPet ? [{ key: "pet_equipped", kind: "petEquipped", obj: equippedPet, cnt: 1 }] : []),
+      ...state.relics.map(r => ({ key: "r_" + r.uid, kind: "relic", obj: r, cnt: 1 }))];
     if (!selectedMerchKey || !list.some(x => x.key === selectedMerchKey)) selectedMerchKey = list[0]?.key || null;
     const sel = list.find(x => x.key === selectedMerchKey);
-    const gridHtml = list.map(x => `<button type="button" class="inv-slot ${x.kind==="relic"?"r-border-ancient":"r-border-"+x.obj.rarity} ${x.cnt<=0?"is-disabled":""} ${x.key===selectedMerchKey?"is-selected":""}" onclick="selectedMerchKey='${x.key}';openMerchantModal('misc')">${x.kind === "potion" ? renderPotionSVG(x.obj.id, 34) : renderRelicSVG(34)}${x.kind==="potion"?`<span class="inv-qty">${x.cnt}</span>`:`<span class="inv-lv">L${x.obj.itemLevel}</span>`}</button>`).join("") + padEmptySlotsHtml(list.length, Math.max(5, Math.ceil(list.length / 5) * 5));
-    let detailHtml = `<div class="inv-detail-empty">點選上方藥水或遺物販賣</div>`;
+    const gridHtml = list.map(x => {
+      if (x.kind === "pet" || x.kind === "petEquipped") {
+        const def = PET_TYPES[x.obj.type];
+        return `<button type="button" class="inv-slot pet-bag-slot ${x.key===selectedMerchKey?"is-selected":""}" data-rarity="${x.obj.rarity}" title="${def.petName}" onclick="selectedMerchKey='${x.key}';openMerchantModal('misc')"><span class="pet-bag-icon">${def.icon}</span><span class="inv-lv">${x.kind === "petEquipped" ? "裝備中" : def.name}</span></button>`;
+      }
+      return `<button type="button" class="inv-slot ${x.kind==="relic"?"r-border-ancient":"r-border-"+x.obj.rarity} ${x.cnt<=0?"is-disabled":""} ${x.key===selectedMerchKey?"is-selected":""}" onclick="selectedMerchKey='${x.key}';openMerchantModal('misc')">${x.kind === "potion" ? renderPotionSVG(x.obj.id, 34) : renderRelicSVG(34)}${x.kind==="potion"?`<span class="inv-qty">${x.cnt}</span>`:`<span class="inv-lv">L${x.obj.itemLevel}</span>`}</button>`;
+    }).join("") + padEmptySlotsHtml(list.length, Math.max(5, Math.ceil(list.length / 5) * 5));
+    let detailHtml = `<div class="inv-detail-empty">點選上方藥水、寵物或遺物販賣</div>`;
     if (sel?.kind === "potion") detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon">${renderPotionSVG(sel.obj.id,32)}</div><div class="inv-detail-info"><div class="inv-detail-title">${sel.obj.name} ×${sel.cnt}</div><div class="inv-detail-sub">收購價 ${sel.obj.value} 金幣 / 瓶</div></div></div><div class="inv-detail-actions"><button class="btn-secondary" ${sel.cnt>=1?"":"disabled"} onclick="sellMat('potion','${sel.obj.id}',1)">賣 1</button><button class="btn-primary" ${sel.cnt>=1?"":"disabled"} onclick="sellMat('potion','${sel.obj.id}',${sel.cnt})">全賣</button></div>`;
+    else if (sel?.kind === "pet") {
+      const def = PET_TYPES[sel.obj.type], pr = calcPetSellPrice(sel.obj);
+      detailHtml = petCardHtml(sel.obj, `<button class="btn-danger" onclick="sellPetAt(${sel.index})">出售寵物 +${pr} 金幣</button>`);
+    }
+    else if (sel?.kind === "petEquipped") {
+      detailHtml = petCardHtml(sel.obj, `<button class="btn-secondary" disabled>裝備中・請先卸下再販賣</button>`);
+    }
     else if (sel?.kind === "relic") { const pr = 120 + sel.obj.itemLevel * 28; detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-ancient">${renderRelicSVG(32)}</div><div class="inv-detail-info"><div class="inv-detail-title r-ancient">${sel.obj.name} (Lv.${sel.obj.itemLevel})</div><div class="inv-detail-sub">收購價 <b style="color:#fde047;">${pr}</b> 金幣</div></div></div><div class="inv-detail-actions"><button class="btn-danger" onclick="sellRelic('${sel.obj.uid}',${pr})">出售遺物</button></div>`; }
     showModal("村莊商人・雜貨收購", `<div class="inv-grid">${gridHtml}</div><div class="inv-detail-panel">${detailHtml}</div>`, tabsHtml); return;
   }
@@ -831,7 +998,7 @@ function openForgeModal(tab = "ores") {
     const gridHtml = list.map(eq => {
       const key = "eq_" + eq.uid;
       const tier = getEquipTier(eq);
-      return `<button type="button" class="inv-slot r-border-${eq.rarity} ${key === selectedForgeKey ? "is-selected" : ""}" onclick="selectedForgeKey='${key}';openForgeModal('salvage')">${renderEquipIconHTML(eq, "inv-slot-img", 30)}<span class="inv-lv">T${tier}</span></button>`;
+      return `<button type="button" class="inv-slot r-border-${eq.rarity} ${key === selectedForgeKey ? "is-selected" : ""}" data-rarity="${eq.rarity}" onclick="selectedForgeKey='${key}';openForgeModal('salvage')">${renderEquipIconHTML(eq, "inv-slot-img", 30)}<span class="inv-lv">T${tier}</span></button>`;
     }).join("") + padEmptySlotsHtml(list.length, Math.max(10, Math.ceil(list.length / 5) * 5));
 
     let detailHtml = `<div class="inv-detail-empty">背包內沒有可分解的裝備。</div>`;
@@ -1785,12 +1952,14 @@ window.addEventListener("error", function(e) {
       return;
     }
 
+
     const entries = [];
     if (tab === "equip") {
       for (const eq of state.bagEquip) entries.push({ key: "eq_" + eq.uid, kind: "equip", equip: eq });
     } else if (tab === "props") {
       for (const p of Object.values(POTIONS)) { const cnt = state.potions[p.id] || 0; if (cnt > 0) entries.push({ key: "pot_" + p.id, kind: "potion", potion: p, qty: cnt }); }
       for (const sc of Object.values(SKILL_SCROLLS)) { const cnt = getSkillScrollCount(sc.skillKey); if (cnt > 0) entries.push({ key: "scr_" + sc.skillKey, kind: "scroll", scroll: sc, qty: cnt }); }
+      petBagList().forEach((pet, index) => entries.push({ key: "pet_" + index, kind: "pet", pet, index }));
     } else if (tab === "relics") {
       for (const rel of state.relics) entries.push({ key: "rel_" + rel.uid, kind: "relic", relic: rel });
     }
@@ -1824,6 +1993,14 @@ window.addEventListener("error", function(e) {
       } else if (sel.kind === "scroll") {
         const sc = sel.scroll, already = hasSkill(sc.skillKey), lvOk = state.level >= sc.reqLv;
         detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon" style="border-color:${sc.color};font-size:28px;">📜</div><div class="inv-detail-info"><div class="inv-detail-title" style="color:${sc.color};">${sc.name} ×${sel.qty}</div><div class="inv-detail-sub">${sc.desc}</div></div></div><div class="inv-detail-actions"><button class="btn-primary" ${(already||!lvOk)?"disabled":""} onclick="useSkillScroll('${sc.skillKey}','props')">${already?"已習得":"使用解鎖"}</button><button class="btn-danger" onclick="dropScrollFromBag('${sc.skillKey}','props')">丟棄</button></div>`;
+      } else if (sel.kind === "pet") {
+        const equipped = getEquippedPet();
+        const equippedBar = equipped
+          ? petCardHtml(equipped, `<button class="btn-secondary" onclick="unequipPet('bag')">卸下</button>`)
+          : `<div class="inv-detail-empty">🥚 寵物裝備欄未裝備，道具欄中的寵物不會生效</div>`;
+        detailHtml = `<div class="inv-section-lbl"><span>裝備中（生效）</span></div>${equippedBar}
+          <div class="inv-section-lbl"><span>選取寵物（未生效）</span></div>
+          ${petCardHtml(sel.pet, `<button class="btn-primary" onclick="equipPetAt(${sel.index},'bag')">裝備</button>`)}`;
       } else if (sel.kind === "relic") {
         const rel = sel.relic;
         detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-ancient">${renderRelicSVG(36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-ancient">${rel.name} (Lv.${rel.itemLevel})</div><div class="inv-detail-sub">請至村莊「鍛造 → 修復」進行修復</div></div></div><div class="inv-detail-actions"><button class="btn-danger" onclick="dropRelicFromBag('${rel.uid}','relics')">丟棄</button></div>`;

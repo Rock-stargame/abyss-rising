@@ -166,6 +166,56 @@ const RARITIES = {
   ancient:   { id: "ancient",   name: "遠古", order: 5, mult: 3.15, color: "#fb7185" },
 };
 
+/* Companion pets: 3 types. Pets live in the props ("道具") bag tab, each
+   pet takes 1 slot and never stacks; only the pet equipped in the
+   character pet slot is active. Pet damage is rolled per pet inside its
+   rarity range with a weighted die biased toward the low end. */
+const PET_TYPES = {
+  buff:    { id: "buff",    name: "強化型", icon: "🐲", petName: "燄牙幼龍", effect: "人物傷害 +20%" },
+  heal:    { id: "heal",    name: "回復型", icon: "🦌", petName: "泉靈小鹿", effect: "戰鬥時每秒回復 5% 血量（停下施法）" },
+  support: { id: "support", name: "輔助型", icon: "🐢", petName: "守護小龜", effect: "減傷護盾 20%，每 3 秒淨化負面狀態（停下施法）" },
+};
+const PET_DMG_RANGE_BY_RARITY = {
+  common: [0.10, 0.15], uncommon: [0.16, 0.23], rare: [0.24, 0.32],
+  epic: [0.29, 0.37], legendary: [0.33, 0.41], ancient: [0.42, 0.50],
+};
+function rollPetDamagePct(rarity) {
+  const [lo, hi] = PET_DMG_RANGE_BY_RARITY[rarity] || PET_DMG_RANGE_BY_RARITY.common;
+  // Weighted die: values near the top of the range are rarer.
+  return lo + (hi - lo) * Math.pow(Math.random(), 1.6);
+}
+function petDamagePct(pet) {
+  if (!pet) return 0;
+  if (Number.isFinite(pet.dmgPct)) return pet.dmgPct;
+  const range = PET_DMG_RANGE_BY_RARITY[pet.rarity] || PET_DMG_RANGE_BY_RARITY.common;
+  return range[0];
+}
+function makePet(type, rarity, dmgPct) {
+  const def = PET_TYPES[type] || PET_TYPES.buff;
+  const rar = RARITIES[rarity] ? rarity : "common";
+  return { type: def.id, rarity: rar, name: def.petName,
+           dmgPct: Number.isFinite(dmgPct) ? dmgPct : rollPetDamagePct(rar) };
+}
+function getEquippedPet() {
+  const pet = state.equippedPet;
+  return (pet && PET_TYPES[pet.type] && RARITIES[pet.rarity]) ? pet : null;
+}
+function petBagList() { return Array.isArray(state.petBag) ? state.petBag : (state.petBag = []); }
+function canAddPetToBag() {
+  // Pets share the props tab capacity; each pet is its own slot.
+  return countBagTabUsedSlots("props") < BAG_MAX_SLOTS;
+}
+function addPetToBag(pet) {
+  if (!pet || !canAddPetToBag()) return false;
+  petBagList().push(makePet(pet.type, pet.rarity, pet.dmgPct));
+  return true;
+}
+function removePetFromBagAt(index) {
+  const list = petBagList();
+  if (index < 0 || index >= list.length) return null;
+  return list.splice(index, 1)[0];
+}
+
 const ITEM_TYPES = {
   weapon: "武器", helmet: "頭盔", armor: "護甲", gloves: "手套",
   pants: "護腿", boots: "鞋子", ring: "戒指",
@@ -430,6 +480,8 @@ function defaultState() {
     purchasedSkillScrolls: { cyclone: false, ichimonji: false, parry: false },
     bagEquip: [],
     relics: [],
+    petBag: [],
+    equippedPet: null,
     warehouseEquip: [],
     warehouseRelics: [],
     warehousePotions: { small: 0, med: 0, large: 0 },
@@ -475,6 +527,28 @@ function loadState() {
     state.unlockedSkills = Object.assign({ cyclone: false, ichimonji: false, parry: false }, parsed.unlockedSkills || {});
     state.purchasedSkillScrolls = Object.assign({ cyclone: false, ichimonji: false, parry: false }, parsed.purchasedSkillScrolls || {});
     state.pickaxeLv = Math.max(1, Math.min(5, Math.round(Number(state.pickaxeLv) || 1)));
+    // Companion pets (added later): old saves start with no pets.
+    // Previous stack format ({type,rarity,qty}) expands to individuals.
+    state.petBag = [];
+    if (Array.isArray(parsed.petBag)) {
+      for (const x of parsed.petBag) {
+        if (!x || !PET_TYPES[x.type] || !RARITIES[x.rarity]) continue;
+        const n = Math.max(1, Math.round(x.qty || 1));
+        for (let i = 0; i < n; i++) state.petBag.push(makePet(x.type, x.rarity, x.dmgPct));
+      }
+    }
+    state.equippedPet = (parsed.equippedPet && PET_TYPES[parsed.equippedPet.type] && RARITIES[parsed.equippedPet.rarity])
+      ? makePet(parsed.equippedPet.type, parsed.equippedPet.rarity, parsed.equippedPet.dmgPct) : null;
+    // Migrate the short-lived pets/equippedPetUid format if present.
+    if (Array.isArray(parsed.pets) && parsed.pets.length) {
+      for (const old of parsed.pets) {
+        if (!old || !PET_TYPES[old.type] || !RARITIES[old.rarity]) continue;
+        if (parsed.equippedPetUid && old.uid === parsed.equippedPetUid && !state.equippedPet)
+          state.equippedPet = makePet(old.type, old.rarity, old.dmgPct);
+        else state.petBag.push(makePet(old.type, old.rarity, old.dmgPct));
+      }
+    }
+    delete state.pets; delete state.equippedPetUid;
     state.mineBgmStyle = "lofi";
     state.lobbyBgmStyle = "campfire";
     let boosted = false;
@@ -564,7 +638,8 @@ function countBagTabUsedSlots(tab = "equip") {
   if (tab === "props" || tab === "items" || tab === "potion" || tab === "scroll") {
     const potTypes = Object.values(state.potions || {}).filter(c => c > 0).length;
     const scrollTypes = Object.values(state.skillScrolls || {}).filter(c => c > 0).length;
-    return potTypes + scrollTypes;
+    const petCount = Array.isArray(state.petBag) ? state.petBag.length : 0;
+    return potTypes + scrollTypes + petCount;
   }
   return state.bagEquip.length;
 }
@@ -634,6 +709,8 @@ function getHeroStats() {
     if (!eq) continue;
     maxHp += eq.hp || 0; atk += eq.atk || 0; def += eq.def || 0; aspd += eq.aspd || 0;
   }
+  const equippedPet = getEquippedPet();
+  if (equippedPet && equippedPet.type === "buff") atk *= 1.20;
   const baseCd = Math.max(0.28, Math.min(1.0, 0.90 / (1 + aspd)));
   const cd = (typeof playerSlowMs !== "undefined" && playerSlowMs > 0) ? Math.min(1.8, baseCd * 1.45) : baseCd;
   return { maxHp: Math.round(maxHp), atk: Math.round(atk), def: Math.round(def), aspd, cd };
@@ -812,6 +889,32 @@ const AudioEngine = (() => {
     tone("triangle", heavy ? 2240 : 2680, 1460, 0.13 * sc, 0.11, 0.008);
     tone("sine", heavy ? 3190 : 3820, 2110, 0.11 * sc, 0.08, 0.012);
     tone("sine", heavy ? 175 : 210, 55, heavy ? 0.13 : 0.09, heavy ? 0.30 : 0.22, 0.014);
+  }
+  let lastCritSlashAt = 0;
+  function playCritSlash() {
+    // Crit "會心一擊" double tone: (1) bright short metallic bite, then
+    // ~60ms later (2) a tight low-mid heavy thump to close. Throttled so
+    // same-frame multi-target crits cannot stack into clipping.
+    const now = performance.now();
+    if (now - lastCritSlashAt < 70) return;
+    lastCritSlashAt = now;
+    if (!ensure() || state.muted) return;
+    // First tone: metallic cut-in / bite.
+    makeNoise(0.055, "bandpass", 4600, 2400, 0.34, 2.2);
+    makeNoise(0.045, "highpass", 6800, 3600, 0.22, 1.0, 0.004);
+    tone("square", 5230, 3490, 0.05, 0.06);
+    tone("sine", 7840, 5230, 0.06, 0.08, 0.003);
+    // Second tone (+60ms): compact low-mid heavy strike.
+    tone("sine", 196, 52, 0.20, 0.52, 0.060);
+    tone("triangle", 131, 65, 0.17, 0.32, 0.064);
+    makeNoise(0.11, "bandpass", 1500, 420, 0.30, 1.2, 0.060);
+    tone("sine", 2620, 1560, 0.08, 0.07, 0.062);
+  }
+  function playPetBoltHit() {
+    if (!ensure() || state.muted) return;
+    makeNoise(0.09, "bandpass", 1900, 640, 0.20, 1.4);
+    tone("sine", 880, 330, 0.10, 0.14);
+    tone("sine", 220, 88, 0.11, 0.18, 0.006);
   }
   function playIchimonji() {
     if (!ensure() || state.muted) return;
@@ -1318,7 +1421,7 @@ const AudioEngine = (() => {
   function stopDeathMusic() { if (deathMusicTimer) { clearInterval(deathMusicTimer); deathMusicTimer = null; } }
 
   return {
-    ensure, setMuted, playSlash, playIchimonji, playParryCast, playParryBlock, playCyclone, playPushUp, playHit, playBreak,
+    ensure, setMuted, playSlash, playCritSlash, playPetBoltHit, playIchimonji, playParryCast, playParryBlock, playCyclone, playPushUp, playHit, playBreak,
     playPickup, playKeyPickup, playChestLock, playChestOpen, playHeal, playHolyDrop,
     playRelicRitual, playRelicFanfare,
     playHurt, playExplosion, playPortalClose, playMergeJump, playMergeTransform,

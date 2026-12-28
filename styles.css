@@ -744,6 +744,378 @@
   #aura-hp-layer.low-hp { opacity: 1; box-shadow: 0 0 22px 6px rgba(239, 68, 68, 0.55), inset 0 0 24px rgba(239, 68, 68, 0.3); animation: hpWarnPulse 0.72s ease-in-out infinite; }
   @keyframes hpWarnPulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 
+  /* Side torches: mounted on the mine-frame outer edges, rendered on the
+     top layer (z-index 30, above the mine grid, icons and fx) with soft
+     translucent glow so numbers stay readable. Absolute positioning =
+     zero layout impact, the 8x5 grid is neither covered in layout nor
+     compressed, and pointer-events:none keeps every cell clickable. */
+  .mine-torch-col {
+    position: absolute; top: 10px; bottom: 10px; width: 20px; z-index: 30;
+    display: flex; flex-direction: column; justify-content: space-evenly; align-items: center;
+    pointer-events: none;
+  }
+  /* Columns sit a little further out than before to compensate the 30deg
+     inward lean, so flame tips stay clear of the grid edge cells. */
+  .mine-torch-col.left { left: -20px; }
+  .mine-torch-col.right { right: -20px; }
+  .mine-torch-col, .mine-torch-col * { pointer-events: none !important; }
+  .mine-torch {
+    --torch-delay: 0s;
+    --torch-tilt: 0deg;
+    position: relative; width: 16px; height: 38px; flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    /* Lean lives on the outer torch element, pivoting at its base;
+       .torch-flame / .torch-glow animations are nested inside and add
+       their sway on top instead of resetting the tilt to 0deg. */
+    transform: rotate(var(--torch-tilt));
+    transform-origin: 50% 100%;
+  }
+  .mine-torch-col.left .mine-torch { --torch-tilt: 30deg; }
+  .mine-torch-col.right .mine-torch { --torch-tilt: -30deg; }
+  .mine-torch:nth-child(1) { --torch-delay: 0s; }
+  .mine-torch:nth-child(2) { --torch-delay: -0.37s; }
+  .mine-torch:nth-child(3) { --torch-delay: -0.71s; }
+  .mine-torch:nth-child(4) { --torch-delay: -1.13s; }
+  .mine-torch-col.right .mine-torch:nth-child(1) { --torch-delay: -0.19s; }
+  .mine-torch-col.right .mine-torch:nth-child(2) { --torch-delay: -0.53s; }
+  .mine-torch-col.right .mine-torch:nth-child(3) { --torch-delay: -0.89s; }
+  .mine-torch-col.right .mine-torch:nth-child(4) { --torch-delay: -1.31s; }
+  .torch-glow {
+    position: absolute; left: 50%; top: -14px; width: 48px; height: 48px;
+    transform: translateX(-50%); border-radius: 50%;
+    background: radial-gradient(circle, rgba(254, 215, 140, 0.30) 0%, rgba(251, 146, 60, 0.17) 42%, rgba(234, 88, 12, 0.06) 64%, transparent 72%);
+    animation: torchGlowBreathe 1.7s ease-in-out var(--torch-delay) infinite alternate;
+  }
+  @keyframes torchGlowBreathe {
+    from { opacity: 0.62; transform: translateX(-50%) scale(0.92); }
+    to { opacity: 1; transform: translateX(-50%) scale(1.08); }
+  }
+  .torch-flame {
+    position: relative; width: 11px; height: 17px; margin-bottom: -2px;
+    border-radius: 50% 50% 50% 50% / 68% 68% 32% 32%;
+    background: radial-gradient(circle at 50% 78%, #fff7cc 0%, #fde047 30%, #f97316 62%, rgba(220, 38, 38, 0.85) 88%, rgba(220, 38, 38, 0) 100%);
+    filter: drop-shadow(0 0 6px rgba(249, 115, 22, 0.85));
+    transform-origin: 50% 100%;
+    animation: torchFlameSway 0.62s ease-in-out var(--torch-delay) infinite alternate;
+  }
+  .torch-flame::after {
+    content: ""; position: absolute; left: 50%; bottom: 2px; width: 5px; height: 9px;
+    transform: translateX(-50%);
+    border-radius: 50% 50% 50% 50% / 68% 68% 32% 32%;
+    background: radial-gradient(circle at 50% 80%, #ffffff 0%, #fef08a 55%, rgba(253, 224, 71, 0) 100%);
+  }
+  @keyframes torchFlameSway {
+    from { transform: rotate(-3.5deg) scaleY(0.94) scaleX(1.03); }
+    55% { transform: rotate(1.5deg) scaleY(1.05) scaleX(0.97); }
+    to { transform: rotate(3.5deg) scaleY(0.97) scaleX(1.01); }
+  }
+  .torch-cup {
+    position: relative; width: 13px; height: 6px;
+    clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%);
+    background: linear-gradient(180deg, #57534e 0%, #292524 100%);
+  }
+  .torch-stick {
+    position: relative; width: 5px; height: 16px; border-radius: 0 0 2px 2px;
+    background: linear-gradient(90deg, #3f2a18 0%, #6b4423 45%, #2c1c0e 100%);
+    box-shadow: inset 0 3px 3px rgba(249, 115, 22, 0.45);
+  }
+  /* Narrow phones: hug the screen edge and shrink, grid stays full size. */
+  @media (max-width: 400px) {
+    .mine-torch-col { width: 16px; }
+    .mine-torch-col.left { left: -15px; }
+    .mine-torch-col.right { right: -15px; }
+    .mine-torch { transform: rotate(var(--torch-tilt)) scale(0.82); }
+  }
+  /* Wider screens have real side whitespace: move out and scale up. */
+  @media (min-width: 600px) {
+    .mine-torch-col { width: 26px; }
+    .mine-torch-col.left { left: -36px; }
+    .mine-torch-col.right { right: -36px; }
+    .mine-torch { transform: rotate(var(--torch-tilt)) scale(1.25); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .torch-flame, .torch-glow { animation: none; }
+  }
+
+  /* Test companion pet: patrols empty cells, picks up ore loot only.
+     Layer and pet are pointer-events:none, never block mining taps. */
+  #pet-layer { position: absolute; inset: 0; z-index: 14; pointer-events: none; overflow: visible; }
+  #pet-layer, #pet-layer * { pointer-events: none !important; }
+  .pet-companion {
+    position: absolute; left: 0; top: 0;
+    display: flex; align-items: flex-end; justify-content: center;
+    transition: transform 0.34s linear;
+    will-change: transform;
+  }
+  .pet-companion.is-hidden { display: none; }
+  .pet-companion.no-transition { transition: none; }
+  .pet-flip { position: relative; transition: transform 0.16s ease; }
+  .pet-body {
+    display: block; line-height: 1;
+    font-size: calc(var(--cell-size) * 0.52);
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65));
+    animation: petBob 0.46s ease-in-out infinite alternate;
+  }
+  @keyframes petBob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+  .pet-tag {
+    position: absolute; left: 50%; top: -2px; transform: translateX(-50%);
+    font-size: 8.5px; font-weight: 900; line-height: 1.25; white-space: nowrap;
+    color: #fef3c7; background: rgba(20, 14, 8, 0.82);
+    border: 1px solid rgba(212, 166, 68, 0.65); border-radius: 999px; padding: 0 5px;
+  }
+  .pet-test-toggle {
+    margin-top: 8px; padding: 6px 14px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 900; color: #fef3c7;
+    background: rgba(58, 42, 26, 0.92); border: 1.5px solid #d4a644;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  }
+  .pet-test-toggle:active { transform: scale(0.95); }
+  .pet-test-toggle.is-off { color: #a89880; border-color: #5c4a36; background: rgba(32, 24, 18, 0.88); }
+
+  /* Pet slot (character sheet), pet bag, pet cards, buff bar, casting. */
+  .pet-slot-egg {
+    font-size: 40px; line-height: 1.1;
+    filter: drop-shadow(0 0 9px rgba(253, 224, 71, 0.65)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.65));
+    animation: petEggPulse 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes petEggPulse { from { transform: scale(1) rotate(-2deg); } to { transform: scale(1.07) rotate(2deg); } }
+  .pet-slot-icon, .pet-card-icon { font-size: 38px; line-height: 1.15; }
+  .pet-bag-icon { font-size: 30px; line-height: 1.15; }
+  .pet-slot[data-rarity="common"] .pet-slot-icon, .pet-card[data-rarity="common"] .pet-card-icon,
+  .pet-bag-slot[data-rarity="common"] .pet-bag-icon,
+  .pet-companion[data-rarity="common"] .pet-body { filter: drop-shadow(0 0 5px rgba(226, 232, 240, 0.75)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-slot[data-rarity="uncommon"] .pet-slot-icon, .pet-card[data-rarity="uncommon"] .pet-card-icon,
+  .pet-bag-slot[data-rarity="uncommon"] .pet-bag-icon,
+  .pet-companion[data-rarity="uncommon"] .pet-body { filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.85)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-slot[data-rarity="rare"] .pet-slot-icon, .pet-card[data-rarity="rare"] .pet-card-icon,
+  .pet-bag-slot[data-rarity="rare"] .pet-bag-icon,
+  .pet-companion[data-rarity="rare"] .pet-body { filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.9)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-slot[data-rarity="epic"] .pet-slot-icon, .pet-card[data-rarity="epic"] .pet-card-icon,
+  .pet-bag-slot[data-rarity="epic"] .pet-bag-icon,
+  .pet-companion[data-rarity="epic"] .pet-body { filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.95)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-slot[data-rarity="legendary"] .pet-slot-icon, .pet-card[data-rarity="legendary"] .pet-card-icon,
+  .pet-bag-slot[data-rarity="legendary"] .pet-bag-icon,
+  .pet-companion[data-rarity="legendary"] .pet-body { filter: drop-shadow(0 0 9px rgba(251, 146, 60, 1)) drop-shadow(0 0 16px rgba(249, 115, 22, 0.6)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-slot[data-rarity="ancient"] .pet-slot-icon, .pet-card[data-rarity="ancient"] .pet-card-icon,
+  .pet-bag-slot[data-rarity="ancient"] .pet-bag-icon,
+  .pet-companion[data-rarity="ancient"] .pet-body { filter: drop-shadow(0 0 9px rgba(251, 113, 133, 1)) drop-shadow(0 0 17px rgba(244, 63, 94, 0.68)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-card-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .pet-card {
+    display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+    border-radius: 14px; background: rgba(26, 19, 14, 0.9);
+    border: 1.5px solid #5c432e; text-align: left;
+  }
+  .pet-card-info { flex: 1; min-width: 0; }
+  .pet-card-name { font-size: 14.5px; font-weight: 900; }
+  .pet-card-rarity { font-size: 11px; color: #d8c4b0; font-weight: 800; }
+  .pet-card-effect { font-size: 11.5px; color: #e6d5bf; line-height: 1.45; }
+  .pet-card-effect-gold { color: #facc15; font-weight: 900; font-size: 12.5px; text-shadow: 0 0 8px rgba(250, 204, 21, 0.45); }
+  .loot-pet-icon {
+    display: block; line-height: 1;
+    font-size: calc(var(--cell-size) * 0.62);
+    animation: petDropPop 1050ms cubic-bezier(0.18, 1.6, 0.36, 1), petBob 0.9s ease-in-out 1.05s infinite alternate;
+    pointer-events: none;
+  }
+  .loot-pet-icon[data-rarity="common"] { filter: drop-shadow(0 0 6px rgba(226,232,240,0.9)) drop-shadow(0 3px 5px rgba(0,0,0,0.65)); }
+  .loot-pet-icon[data-rarity="uncommon"] { filter: drop-shadow(0 0 7px rgba(74,222,128,0.95)) drop-shadow(0 3px 5px rgba(0,0,0,0.65)); }
+  .loot-pet-icon[data-rarity="rare"] { filter: drop-shadow(0 0 8px rgba(56,189,248,1)) drop-shadow(0 3px 5px rgba(0,0,0,0.65)); }
+  .loot-pet-icon[data-rarity="epic"] { filter: drop-shadow(0 0 9px rgba(250,204,21,1)) drop-shadow(0 3px 5px rgba(0,0,0,0.65)); }
+  .loot-pet-icon[data-rarity="legendary"] { filter: drop-shadow(0 0 10px rgba(251,146,60,1)) drop-shadow(0 0 18px rgba(249,115,22,0.65)) drop-shadow(0 3px 5px rgba(0,0,0,0.65)); }
+  .loot-pet-icon[data-rarity="ancient"] { filter: drop-shadow(0 0 10px rgba(251,113,133,1)) drop-shadow(0 0 19px rgba(244,63,94,0.7)) drop-shadow(0 3px 5px rgba(0,0,0,0.65)); }
+  .tile.is-pet-drop { z-index: 4; cursor: pointer; }
+  .pet-drop-badge { background: linear-gradient(90deg, #7c3aed, #2563eb); color: #ffffff; border: 1px solid #93c5fd; pointer-events: none; }
+  .pet-empty { text-align: center; padding: 14px 8px 6px; color: #f3e4d0; font-weight: 900; }
+  .pet-empty-egg { font-size: 60px; }
+  .pet-empty-hint { margin-top: 8px; font-size: 11.5px; font-weight: 600; color: #cbb493; line-height: 1.6; }
+  .pet-test-row { margin-top: 12px; text-align: center; }
+  #pet-buff-bar {
+    width: 100%; max-width: 480px; min-height: 27px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; padding: 1px 4px;
+    pointer-events: none;
+  }
+  #pet-buff-bar.is-empty { visibility: hidden; }
+  .pet-buff-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 900; color: #fef3c7;
+    background: rgba(24, 17, 11, 0.9); border: 1.5px solid #d4a644;
+    border-radius: 999px; padding: 3px 12px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  }
+  .pet-buff-icon { font-size: 15px; line-height: 1; }
+  .pet-buff-dmg { color: #fbbf24; }
+  .pet-companion.is-casting .pet-body { animation: petCastPulse 0.32s ease-in-out infinite alternate; }
+  .pet-magic-bolt {
+    position: absolute; left: 0; top: 0; z-index: 6;
+    width: var(--cell-size); height: var(--cell-size);
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none !important;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .pet-bolt-core {
+    /* Teardrop flame: tip points +x (right) at rotate(0), tail trails -x. */
+    width: 62%; height: 40%;
+    clip-path: polygon(100% 50%, 58% 88%, 18% 100%, 0% 50%, 18% 0%, 58% 12%);
+    background: radial-gradient(circle at 80% 50%, #ffffff 0%, #bae6fd 30%, #38bdf8 58%, #2563eb 84%, rgba(30, 64, 175, 0.15) 100%);
+    filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.95)) drop-shadow(0 0 18px rgba(37, 99, 235, 0.7));
+    transform-origin: 50% 50%;
+    animation: petBoltFlicker 0.12s ease-in-out infinite alternate;
+  }
+  @keyframes petBoltFlicker { from { transform: scale(0.92); } to { transform: scale(1.08); } }
+  .pet-bolt-trail {
+    position: absolute; left: 0; top: 0; z-index: 5;
+    width: var(--cell-size); height: var(--cell-size);
+    pointer-events: none !important;
+    transform-origin: 50% 50%;
+    /* Elongated glow stretched along the flight axis, fading behind. */
+    background: radial-gradient(ellipse 46% 20% at 42% 50%, rgba(125, 211, 252, 0.55) 0%, rgba(59, 130, 246, 0.28) 55%, rgba(37, 99, 235, 0) 78%);
+    animation: petBoltTrailFade 240ms ease-out forwards;
+  }
+  @keyframes petBoltTrailFade { from { opacity: 0.9; scale: 0.85; } to { opacity: 0; scale: 0.45; } }
+
+  /* Pet drop celebration FX: rarity beam + rings + particles + pop-in. */
+  .pet-drop-fx {
+    position: absolute; z-index: 30;
+    transform: translate(-50%, -50%);
+    pointer-events: none !important;
+    --pet-fx: #e2e8f0;
+  }
+  .pet-drop-fx[data-rarity="uncommon"] { --pet-fx: #4ade80; }
+  .pet-drop-fx[data-rarity="rare"] { --pet-fx: #38bdf8; }
+  .pet-drop-fx[data-rarity="epic"] { --pet-fx: #facc15; }
+  .pet-drop-fx[data-rarity="legendary"] { --pet-fx: #fb923c; }
+  .pet-drop-fx[data-rarity="ancient"] { --pet-fx: #fb7185; }
+  .pet-drop-beam {
+    position: absolute; left: 50%; bottom: 18%;
+    width: 34%; height: 260%;
+    transform: translateX(-50%);
+    background: linear-gradient(to top, var(--pet-fx) 0%, rgba(255,255,255,0.85) 30%, transparent 100%);
+    opacity: 0.75; filter: blur(3px);
+    animation: petDropBeam 900ms ease-out forwards;
+    pointer-events: none;
+  }
+  @keyframes petDropBeam {
+    0% { opacity: 0; scale: 0.4 0.2; }
+    18% { opacity: 0.9; scale: 1 1; }
+    100% { opacity: 0; scale: 1.5 1.05; }
+  }
+  .pet-drop-ring {
+    position: absolute; left: 50%; top: 50%;
+    width: 30%; height: 30%;
+    border: 3px solid var(--pet-fx); border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 16px var(--pet-fx), inset 0 0 12px var(--pet-fx);
+    animation: petDropRing 750ms ease-out forwards;
+    pointer-events: none;
+  }
+  .pet-drop-ring.is-late { animation-delay: 160ms; opacity: 0; }
+  @keyframes petDropRing {
+    0% { width: 26%; height: 26%; opacity: 0.95; }
+    100% { width: 240%; height: 240%; opacity: 0; }
+  }
+  .pet-drop-particle {
+    position: absolute; left: 50%; top: 50%;
+    width: 7px; height: 7px; border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 0%, var(--pet-fx) 60%, transparent 100%);
+    box-shadow: 0 0 8px var(--pet-fx);
+    animation: petDropParticle 820ms cubic-bezier(0.16, 0.84, 0.44, 1) forwards;
+    pointer-events: none;
+  }
+  @keyframes petDropParticle {
+    0% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.25); opacity: 0; }
+  }
+  .pet-drop-pop {
+    position: absolute; left: 50%; top: 50%;
+    font-size: calc(var(--cell-size) * 0.72); line-height: 1;
+    filter: drop-shadow(0 0 10px var(--pet-fx)) drop-shadow(0 4px 6px rgba(0,0,0,0.6));
+    animation: petDropPop 1050ms cubic-bezier(0.18, 1.6, 0.36, 1) forwards;
+    pointer-events: none;
+  }
+  @keyframes petDropPop {
+    0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+    28% { transform: translate(-50%, -64%) scale(1.28); opacity: 1; }
+    48% { transform: translate(-50%, -56%) scale(1); opacity: 1; }
+    78% { transform: translate(-50%, -72%) scale(1.02); opacity: 1; }
+    100% { transform: translate(-50%, -96%) scale(0.9); opacity: 0; }
+  }
+  .pet-drop-label {
+    position: absolute; left: 50%; top: -34%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 14px; font-weight: 900; letter-spacing: 1px;
+    color: #ffffff;
+    text-shadow: 0 0 8px var(--pet-fx), 0 0 18px var(--pet-fx), 0 2px 4px rgba(0,0,0,0.8);
+    animation: petDropLabel 1150ms ease-out forwards;
+    pointer-events: none;
+  }
+  @keyframes petDropLabel {
+    0% { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.8); }
+    22% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.08); }
+    40% { transform: translateX(-50%) translateY(-4px) scale(1); }
+    100% { opacity: 0; transform: translateX(-50%) translateY(-26px) scale(1); }
+  }
+  @keyframes petCastPulse { from { transform: translateY(0) scale(1); } to { transform: translateY(-5px) scale(1.1); } }
+
+  /* Center bag-full toast: fade in ~150ms, hold, fade out ~400ms. */
+  #bag-full-center-toast {
+    position: fixed; left: 50%; top: 46%; z-index: 4000;
+    transform: translate(-50%, -50%) scale(0.94);
+    padding: 13px 26px; border-radius: 16px;
+    font-size: 19px; font-weight: 900; letter-spacing: 1px; color: #fef3c7;
+    background: rgba(24, 14, 8, 0.92);
+    border: 2px solid #d4a644;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6), inset 0 0 18px rgba(212, 166, 68, 0.25);
+    opacity: 0; pointer-events: none; white-space: nowrap;
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+  #bag-full-center-toast.is-visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #bag-full-center-toast.is-fading { opacity: 0; transition: opacity 400ms ease, transform 400ms ease; }
+  @media (prefers-reduced-motion: reduce) {
+    .pet-body { animation: none; }
+    .pet-companion { transition: none; }
+  }
+
+  /* Equipment icon contour glow: drop-shadow follows the transparent PNG
+     silhouette (no rectangular box-shadow). Legendary and ancient only;
+     common / uncommon / rare / epic stay unlit. */
+  .inv-slot[data-rarity="legendary"] .inv-slot-img,
+  .equip-slot[data-rarity="legendary"] .equip-slot-img,
+  .eq-card[data-rarity="legendary"] .eq-card-img {
+    filter: drop-shadow(0 0 5px rgba(251, 146, 60, 0.95)) drop-shadow(0 0 12px rgba(249, 115, 22, 0.55)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.70));
+  }
+  .inv-slot[data-rarity="ancient"] .inv-slot-img,
+  .equip-slot[data-rarity="ancient"] .equip-slot-img,
+  .eq-card[data-rarity="ancient"] .eq-card-img {
+    filter: drop-shadow(0 0 5px rgba(251, 113, 133, 0.95)) drop-shadow(0 0 12px rgba(244, 63, 94, 0.55)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.70));
+    animation: ancientIconGlowPulse 1.8s ease-in-out infinite alternate;
+  }
+  @keyframes ancientIconGlowPulse {
+    from { filter: drop-shadow(0 0 4px rgba(251, 113, 133, 0.80)) drop-shadow(0 0 9px rgba(244, 63, 94, 0.42)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.70)); }
+    to { filter: drop-shadow(0 0 7px rgba(251, 113, 133, 1)) drop-shadow(0 0 16px rgba(244, 63, 94, 0.68)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.70)); }
+  }
+
+  /* Lobby hero: no contour glow (filter explicitly none, overriding the
+     stage img shadow); only the elliptical ground shadow remains.
+     Parent keeps overflow visible so the shadow is not clipped. */
+  .paperdoll--lobby { overflow: visible; }
+  .paperdoll--lobby .hero-ground-shadow { display: none; } /* replaced by ::before ellipse */
+  .paperdoll--lobby::before {
+    content: ""; position: absolute; left: 50%; bottom: 2px;
+    width: 118px; height: 20px; transform: translateX(-50%);
+    border-radius: 50%; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.34) 46%, transparent 72%);
+  }
+  .paperdoll--lobby #lobby-hero-img {
+    position: relative; z-index: 1;
+    filter: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .inv-slot[data-rarity="ancient"] .inv-slot-img,
+    .equip-slot[data-rarity="ancient"] .equip-slot-img,
+    .eq-card[data-rarity="ancient"] .eq-card-img { animation: none; }
+  }
+
   #mine-container {
     position: relative; z-index: 2; border-radius: 13px; overflow: hidden;
     background-color: var(--mine-bg);
@@ -814,6 +1186,14 @@
   #linked-glow-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
   #boss-overlay-layer { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
   #boss-overlay-layer * { pointer-events: none; }
+  /* Leap/slam/stun/debuff FX must never intercept taps: every descendant of
+     these layers is purely visual (clicks are resolved from coordinates on
+     #mine-container), including badges, target tags and crater rings. */
+  #fx-layer *, #banner-layer *, #linked-glow-layer *, #linked-badge-layer *,
+  #ground-flame-layer *, #stun-overlay *, #parry-shield-overlay *,
+  .debuff-overlay, .debuff-overlay *,
+  .boss-badge, .boss-leap-target-tag, .boss-leap-target-cross,
+  .elite-rune-ring, .chest-aura-bg { pointer-events: none !important; }
   #linked-badge-layer { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
   #swipe-svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; }
   #fx-layer { position: absolute; inset: 0; z-index: 16; pointer-events: none; overflow: visible; }
@@ -1351,6 +1731,16 @@
     color: #e6cfa8;
     letter-spacing: 1px;
   }
+  #transition-overlay.mode-village .trans-title {
+    font-size: 27px;
+    letter-spacing: 5px;
+    pointer-events: none;
+  }
+  #transition-overlay.mode-village .trans-sub {
+    font-size: 13.5px;
+    color: #fde68a;
+    pointer-events: none;
+  }
   .trans-progress-track {
     width: 180px;
     height: 6px;
@@ -1419,7 +1809,7 @@
   .inv-scroll-wrap::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); border-radius: 999px; }
   .inv-scroll-wrap::-webkit-scrollbar-thumb { background: rgba(212, 166, 68, 0.55); border-radius: 999px; }
   .inv-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 6px; width: 100%; flex-shrink: 0; }
-  .inv-slot { position: relative; width: 100%; height: auto; min-width: 0; min-height: 0; aspect-ratio: 1 / 1; border-radius: 11px; background: rgba(16, 11, 8, 0.85); border: 1.8px solid #4a3727; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden; transition: transform 0.1s ease, box-shadow 0.14s ease; }
+  .inv-slot { position: relative; width: 100%; height: auto; min-width: 0; min-height: 0; aspect-ratio: 1 / 1; border-radius: 11px; background: rgba(16, 11, 8, 0.85); border: 1.8px solid #4a3727; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: visible; transition: transform 0.1s ease, box-shadow 0.14s ease; }
   .inv-slot:not(.is-empty):active { transform: scale(0.92); }
   .inv-slot.is-empty { background: rgba(10, 7, 5, 0.45); border: 1.5px dashed rgba(107, 78, 52, 0.42); pointer-events: none; }
   .inv-slot.is-selected { box-shadow: 0 0 0 2px #fde047, 0 0 14px rgba(250, 204, 21, 0.65); background: rgba(66, 46, 22, 0.72); }
@@ -1481,6 +1871,38 @@
   .empty-slot-svg { width: 46px; height: 46px; color: rgba(183, 159, 136, 0.34); pointer-events: none; }
   .equip-slot.pickaxe-slot { background: transparent; border: none; }
   .equip-slot.center-spacer { background: transparent; border: 1px dashed rgba(114,85,58,0.3); pointer-events: none; }
+
+  /* Equipped item card (Diablo-style overlay tooltip) */
+  .eq-card-overlay { position: fixed; inset: 0; z-index: 80; background: transparent; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; animation: eqCardFadeIn 0.16s ease-out; }
+  @keyframes eqCardFadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .eq-card { --eq-rarity-color: #e2e8f0; position: relative; width: min(78vw, 272px); max-height: 68vh; max-height: 68dvh; box-sizing: border-box; padding: 16px 16px 14px; border-radius: 16px; border: 1.5px solid rgba(138, 106, 72, 0.85); background: linear-gradient(180deg, rgba(36, 26, 18, 0.94) 0%, rgba(18, 13, 9, 0.94) 100%); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 233, 158, 0.12); display: flex; flex-direction: column; align-items: center; text-align: center; overflow: visible; animation: eqCardPopIn 0.18s cubic-bezier(0.2, 1.2, 0.36, 1); }
+  @keyframes eqCardPopIn { from { transform: scale(0.92) translateY(8px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+  .eq-card > * { flex-shrink: 0; }
+  .eq-card-close { position: absolute; top: 8px; right: 8px; z-index: 2; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); border: 1px solid #624732; color: #f3e4d0; font-size: 17px; font-weight: 900; line-height: 1; display: flex; align-items: center; justify-content: center; }
+  .eq-card-close:active { transform: scale(0.92); }
+  .eq-card-art { width: 92px; height: 92px; margin: 0 auto 6px; border: none; background: transparent; box-shadow: none; display: flex; align-items: center; justify-content: center; }
+  .eq-card-img { width: 88px; height: 88px; object-fit: contain; pointer-events: none; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.78)); }
+  .eq-card-name { text-align: center; font-size: 17px; font-weight: 900; line-height: 1.25; word-break: break-word; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85); }
+  .eq-card-req { align-self: stretch; margin-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .eq-card-req-line { align-self: stretch; height: 1px; border-radius: 999px; background: linear-gradient(90deg, transparent, rgba(216, 196, 176, 0.55), transparent); }
+  .eq-card-req-text { font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #d8c4b0; line-height: 1.2; }
+  .eq-card-req-text.is-unmet { color: #f87171; }
+  .eq-card-affixes { align-self: stretch; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; flex-shrink: 1; display: flex; flex-direction: column; margin-top: 4px; }
+  .eq-card-row { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 3px 4px; line-height: 1.35; }
+  .eq-card-affix-label { font-size: 12.5px; font-weight: 700; color: #d8c4b0; }
+  .eq-card-affix-value { font-size: 13.5px; font-weight: 900; font-variant-numeric: tabular-nums; text-align: center; color: #f3e4d0; }
+  .eq-affix-atk { color: #fbbf24; } .eq-affix-def { color: #93c5fd; }
+  .eq-affix-hp { color: #fb7185; } .eq-affix-aspd { color: #86efac; }
+  .eq-card-power { margin-top: 1px; }
+  .eq-affix-power { color: #fde047; }
+  .eq-card-actions { align-self: stretch; display: flex; gap: 7px; margin-top: 12px; }
+  .eq-card-actions button { flex: 1; padding: 9px 4px; font-size: 12px; }
+  @media (max-height: 560px) {
+    .eq-card { padding: 12px 14px 12px; }
+    .eq-card-art { width: 72px; height: 72px; margin-bottom: 4px; }
+    .eq-card-img { width: 68px; height: 68px; }
+    .eq-card-name { font-size: 16px; }
+  }
 
   .chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
   .filter-chip { padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #2d2118; border: 1px solid #59412e; color: #cdb69f; }

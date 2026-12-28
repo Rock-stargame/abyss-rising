@@ -82,7 +82,7 @@
     </div>
 
 
-    <div id="entry-hero-stage" role="button" tabindex="0" aria-label="點擊查看角色裝備與技能" onclick="openCharModal('equip')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCharModal('equip');}">
+    <div id="entry-hero-stage" class="paperdoll--lobby" role="button" tabindex="0" aria-label="點擊查看角色裝備與技能" onclick="openCharModal('equip')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCharModal('equip');}">
       <div class="hero-ground-shadow"></div>
       <img id="lobby-hero-img" alt="冒險者" />
       <div id="lobby-hero-lv">
@@ -93,6 +93,7 @@
     </div>
 
     <div class="lobby-summary" id="lobby-summary"></div>
+    <button type="button" id="pet-test-toggle" class="pet-test-toggle" onclick="togglePetTest()" aria-label="切換測試版夥伴寵物">🐾 夥伴寵物（測試）：開</button>
 
     <div class="lobby-actions">
       <button class="unframed-icon-btn" onclick="openBagModal('all')" aria-label="背包">
@@ -178,6 +179,18 @@
     <div id="mine-frame">
       <div id="aura-rage-layer"></div>
       <div id="aura-hp-layer"></div>
+      <div class="mine-torch-col left" aria-hidden="true">
+        <div class="mine-torch" aria-hidden="true"><span class="torch-glow"></span><span class="torch-flame"></span><span class="torch-cup"></span><span class="torch-stick"></span></div>
+        <div class="mine-torch" aria-hidden="true"><span class="torch-glow"></span><span class="torch-flame"></span><span class="torch-cup"></span><span class="torch-stick"></span></div>
+        <div class="mine-torch" aria-hidden="true"><span class="torch-glow"></span><span class="torch-flame"></span><span class="torch-cup"></span><span class="torch-stick"></span></div>
+        <div class="mine-torch" aria-hidden="true"><span class="torch-glow"></span><span class="torch-flame"></span><span class="torch-cup"></span><span class="torch-stick"></span></div>
+      </div>
+      <div class="mine-torch-col right" aria-hidden="true">
+        <div class="mine-torch" aria-hidden="true"><span class="torch-glow"></span><span class="torch-flame"></span><span class="torch-cup"></span><span class="torch-stick"></span></div>
+        <div class="mine-torch" aria-hidden="true"><span class="torch-glow"></span><span class="torch-flame"></span><span class="torch-cup"></span><span class="torch-stick"></span></div>
+        <div class="mine-torch" aria-hidden="true"><span class="torch-glow"></span><span class="torch-flame"></span><span class="torch-cup"></span><span class="torch-stick"></span></div>
+        <div class="mine-torch" aria-hidden="true"><span class="torch-glow"></span><span class="torch-flame"></span><span class="torch-cup"></span><span class="torch-stick"></span></div>
+      </div>
       <div id="rage-flame-layer">
         <div class="flame-edge top"></div>
         <div class="flame-edge bottom"></div>
@@ -191,6 +204,7 @@
         <div id="mine-grid"></div>
         <div id="boss-overlay-layer"></div>
         <div id="linked-badge-layer"></div>
+        <div id="pet-layer" aria-hidden="true"></div>
         <div id="pushup-arrow-layer"></div>
         <div id="pushup-stage"></div>
         <svg id="swipe-svg-layer"></svg>
@@ -255,6 +269,8 @@
       </div>
     </div>
   </div>
+
+  <div id="pet-buff-bar" aria-hidden="true"></div>
 
   <div id="game-bottom-bar">
     <div class="bottom-left-group">

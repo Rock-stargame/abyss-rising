@@ -463,6 +463,7 @@ function createLootTile(lootKind, payload) {
   else if (lootKind === "relic") rarity = "ancient";
   else if (lootKind === "recipe") rarity = "legendary";
   else if (lootKind === "key") rarity = "key";
+  else if (lootKind === "pet") rarity = payload.pet?.rarity || "common";
   return { type: "loot", id: nextUid(), lootKind, rarity, ...payload };
 }
 
@@ -602,7 +603,7 @@ function syncMineGridSize() {
   document.documentElement.style.setProperty("--cell-gap", cellGap + "px");
   const mc = document.getElementById("mine-container");
   if (mc) { mc.style.width = (cellSize * COLS + cellGap * (COLS - 1)) + "px"; mc.style.height = (cellSize * ROWS + cellGap * (ROWS - 1)) + "px"; }
-  updateLinkedGlowOverlay(true); renderBossOverlay(); updatePushUpArrows();
+  updateLinkedGlowOverlay(true); renderBossOverlay(); updatePushUpArrows(); renderPetCompanion(true);
 }
 function getCellRect(r, c) { return { x: c * (cellSize + cellGap), y: r * (cellSize + cellGap), w: cellSize, h: cellSize }; }
 
@@ -652,12 +653,67 @@ function updateLinkedGlowOverlay(force = false) {
   gl.innerHTML = gHtml; bl.innerHTML = bHtml;
 }
 
+// Leap/charge/merge lock generations + start times, for watchdog recovery.
+// A generation bump invalidates any stale landing/unlock callback.
+let bossLeapGeneration = 0, bossLeapStartedAt = 0;
+let chargeLockGeneration = 0, chargeLockStartedAt = 0;
+let mergeLockGeneration = 0, mergeLockStartedAt = 0;
+// Set only while a leap landing smashes veins, so breakTile cannot spawn a
+// fresh 2x2 footprint underneath (and tearing) the landing boss.
+let suppressBig2x2Spawn = false;
+
+function resolveMonsterAt(r, c) {
+  const t = grid[r]?.[c];
+  if (!t || t.type !== "monster") return null;
+  if (!t.isBossPart) return { row: r, col: c, tile: t };
+  const a = grid[t.anchorRow]?.[t.anchorCol];
+  if (a && a.type === "monster" && a.isBossAnchor && a.id === t.id) return { row: t.anchorRow, col: t.anchorCol, tile: a };
+  // Stale anchorRow/anchorCol (e.g. footprint was moved): find the real anchor.
+  for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) {
+    const cell = grid[rr]?.[cc];
+    if (cell && cell.isBossAnchor && cell.id === t.id) return { row: rr, col: cc, tile: cell };
+  }
+  return null;
+}
+
+function restoreHiddenLeapCells(m) {
+  if (!m || !Array.isArray(m._hiddenLootCells) || !m._hiddenLootCells.length) return;
+  const remaining = [];
+  for (const h of m._hiddenLootCells) {
+    const tile = h.tile;
+    if (tile && tile.isBossAnchor && ((tile.w || 1) > 1 || (tile.h || 1) > 1)) {
+      const w = tile.w || 2, hgt = tile.h || 2;
+      let ok = h.r + hgt <= ROWS && h.c + w <= COLS;
+      if (ok) for (let dr = 0; dr < hgt && ok; dr++) for (let dc = 0; dc < w; dc++) {
+        if (grid[h.r + dr]?.[h.c + dc]?.type !== "empty") { ok = false; break; }
+      }
+      if (ok) {
+        for (let dr = 0; dr < hgt; dr++) for (let dc = 0; dc < w; dc++) {
+          grid[h.r + dr][h.c + dc] = (dr === 0 && dc === 0)
+            ? tile
+            : { type: "monster", isBossPart: true, anchorRow: h.r, anchorCol: h.c, id: tile.id };
+        }
+        continue;
+      }
+      remaining.push(h);
+      continue;
+    }
+    if (grid[h.r]?.[h.c]?.type === "empty") grid[h.r][h.c] = tile;
+    else remaining.push(h);
+  }
+  m._hiddenLootCells = remaining;
+}
+
 function renderBossOverlay() {
   if (bossLeapLock) return;
   const layer = document.getElementById("boss-overlay-layer"); if (!layer) return;
-  let anc = null;
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r]?.[c]?.isBossAnchor) { anc = { r, c, t: grid[r][c] }; break; }
-  if (!anc) { layer.innerHTML = ""; return; }
+  // Render every multi-tile anchor (dungeon/world boss AND 2x2 elite/miniboss).
+  // Rendering only the first made any additional anchor invisible while its
+  // grid footprint still occupied cells, so clicks landed on "empty" visuals.
+  const anchors = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r]?.[c]?.isBossAnchor) anchors.push({ r, c, t: grid[r][c] });
+  if (!anchors.length) { layer.innerHTML = ""; return; }
+  layer.innerHTML = anchors.map((anc) => {
   const _bwTiles = anc.t.w || 2, _bhTiles = anc.t.h || 2;
   const rc = getCellRect(anc.r, anc.c), bw = cellSize * _bwTiles + cellGap * (_bwTiles - 1), bh = cellSize * _bhTiles + cellGap * (_bhTiles - 1);
   const pct = Math.max(0, Math.min(100, (anc.t.hp / anc.t.maxHp) * 100));
@@ -670,7 +726,7 @@ function renderBossOverlay() {
   let targetHtml = "";
   if (anc.t.leapTelegraphed && anc.t.leapTarget) {
     const trc = getCellRect(anc.t.leapTarget.r, anc.t.leapTarget.c);
-    targetHtml = `<div class="boss-leap-target" id="boss-leap-target" style="left:${trc.x}px;top:${trc.y}px;width:${bw}px;height:${bh}px;">
+    targetHtml = `<div class="boss-leap-target" id="boss-leap-target-${anc.t.id}" style="left:${trc.x}px;top:${trc.y}px;width:${bw}px;height:${bh}px;">
       <div class="boss-leap-target-cross">◎</div>
       <div class="boss-leap-target-tag">⚠️ 躍擊落點・暈2秒</div>
     </div>`;
@@ -678,7 +734,7 @@ function renderBossOverlay() {
   const _artHtml = anc.t.isBig2x2
     ? `<div class="monster-wrap" style="width:86%;height:86%;">${renderMonsterSVG(anc.t.monsterId, anc.t.tier, !!anc.t.isMiniBoss)}</div>`
     : renderBossSVG();
-  layer.innerHTML = `${targetHtml}<div id="boss-dom-${anc.t.id}" class="boss-entity ${isTgt ? "is-targeted" : ""} ${anc.t.leapTelegraphed ? "is-leap-crouch" : ""}" style="left:${rc.x}px;top:${rc.y}px;width:${bw}px;height:${bh}px;">
+  return `${targetHtml}<div id="boss-dom-${anc.t.id}" class="boss-entity ${isTgt ? "is-targeted" : ""} ${anc.t.leapTelegraphed ? "is-leap-crouch" : ""}" style="left:${rc.x}px;top:${rc.y}px;width:${bw}px;height:${bh}px;">
     ${anc.t.skillTelegraphed ? `<div class="boss-charge-ring"></div>` : anc.t.leapTelegraphed ? `<div class="boss-charge-ring leap"></div>` : ""}${_artHtml}
     <div class="boss-badge" style="${anc.t.isWorldBoss ? 'background:linear-gradient(90deg,#991b1b,#b45309,#991b1b);border-color:#fde047;font-size:11px;' : ''}">Lv.${anc.t.lv} ${anc.t.isWorldBoss ? '世界BOSS(3×3)' : 'BOSS'}・${anc.t.name}</div>
     <div class="skill-pips" style="top:19px;">
@@ -689,14 +745,53 @@ function renderBossOverlay() {
     <div class="tile-hp-bar" style="height:6px;bottom:6px;left:8px;right:8px;"><div class="tile-hp-fill boss" style="width:${pct}%"></div></div>
     <div class="tile-atk-bar" style="bottom:2px;left:10px;right:10px;height:2.5px;"><div class="tile-atk-fill ${barCls}" id="atkbar-${anc.t.id}" style="width:${atkPct}%"></div></div>
   </div>`;
+  }).join("");
 }
 
-function resetBossLeapState() {
+function clearBossLeapFx() {
+  document.querySelectorAll(".boss-leap-target, .boss-air-shadow").forEach(el => el.remove());
+}
+
+function resetBossLeapState(m = null) {
+  bossLeapGeneration++;
   bossLeapTimers.forEach(clearTimeout);
   bossLeapTimers = [];
   bossLeapLock = false;
-  const lt = document.getElementById("boss-leap-target"); if (lt) lt.remove();
-  const sh = document.getElementById("boss-air-shadow"); if (sh) sh.remove();
+  bossLeapStartedAt = 0;
+  if (m) { m.leapTelegraphed = false; m.leapTarget = null; }
+  clearBossLeapFx();
+}
+
+// Last-resort recovery if a leap/charge/merge lock somehow outlives its
+// animation (interrupted callback, background throttling, exception).
+// Normal completion is via the scheduled callbacks; this only fires when a
+// lock is far older than its animation, and invalidates stale callbacks.
+function recoverStuckMonsterLocks(nowMs) {
+  if (!inGame || isDead) return;
+  if (bossLeapLock && bossLeapStartedAt && nowMs - bossLeapStartedAt > 2000) {
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const t = grid[r]?.[c];
+      if (t && t.isBossAnchor) { t.leapTelegraphed = false; t.leapTarget = null; }
+    }
+    resetBossLeapState();
+    renderMineGrid(true);
+  }
+  if (chargeLock && chargeLockStartedAt && nowMs - chargeLockStartedAt > 1400) {
+    chargeLockGeneration++;
+    chargeLock = false; chargeLockStartedAt = 0;
+    applyColumnGravity();
+  }
+  if (mergeLock && mergeLockStartedAt && nowMs - mergeLockStartedAt > 1800) {
+    mergeLockGeneration++;
+    mergeLock = false; mergeLockStartedAt = 0;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const t = grid[r]?.[c];
+      if (t && t.type === "monster") t.merging = false;
+    }
+    document.querySelectorAll(".merge-jumper").forEach(el => el.remove());
+    renderMineGrid(true);
+    scheduleMergeCheck(600);
+  }
 }
 
 
@@ -846,25 +941,30 @@ function updateStunUI() {
   if (txt) txt.textContent = (Math.max(0, playerStunMs) / 1000).toFixed(1) + "s";
 }
 
-function chooseBossLeapTarget(br, bc, bossId) {
+function chooseBossLeapTarget(br, bc, bossId, bwTiles = 2, bhTiles = 2) {
   const tier0 = [], tier1 = [], tier2 = [], tier3 = [];
-  const oldSet = new Set([`${br}_${bc}`, `${br}_${bc+1}`, `${br+1}_${bc}`, `${br+1}_${bc+1}`]);
-  for (let tr = 0; tr <= ROWS - 2; tr++) for (let tc = 0; tc <= COLS - 2; tc++) {
+  const oldSet = new Set();
+  for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) oldSet.add(`${br + dr}_${bc + dc}`);
+  for (let tr = 0; tr <= ROWS - bhTiles; tr++) for (let tc = 0; tc <= COLS - bwTiles; tc++) {
     if (tr === br && tc === bc) continue;
     const newOnly = [];
-    for (let dr = 0; dr < 2; dr++) for (let dc = 0; dc < 2; dc++) {
+    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) {
       const rr = tr + dr, cc = tc + dc;
       if (!oldSet.has(`${rr}_${cc}`)) newOnly.push([rr, cc]);
     }
-    let hasCritical = false, hasSpecial = false;
+    let hasCritical = false, hasSpecial = false, overlapsOtherAnchor = false;
     for (const [rr, cc] of newOnly) {
       const nt = grid[rr]?.[cc];
       if (!nt || nt.id === bossId || nt.type === "empty") continue;
+      // Never land on another multi-tile monster: overwriting part of its
+      // footprint would tear it apart and desync its click cells.
+      if (nt.isBossAnchor || nt.isBossPart) { overlapsOtherAnchor = true; break; }
       if (nt.type === "chest" || nt.type === "portal" || nt.type === "monster" || (nt.type === "loot" && (nt.lootKind === "key" || nt.lootKind === "relic" || nt.lootKind === "equip"))) {
         hasCritical = true; hasSpecial = true; break;
       }
       if ((nt.type === "vein" && (nt.hasStairs || nt.hasKey)) || nt.type === "loot" || nt.type === "dynamite") hasSpecial = true;
     }
+    if (overlapsOtherAnchor) continue;
     const dist = Math.abs(tr - br) + Math.abs(tc - bc);
     if (!hasSpecial && dist >= 2) tier0.push({ r: tr, c: tc });
     else if (!hasSpecial) tier1.push({ r: tr, c: tc });
@@ -875,22 +975,23 @@ function chooseBossLeapTarget(br, bc, bossId) {
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
 }
 
-function spawnBossSlamVfx(tr, tc) {
+function spawnBossSlamVfx(tr, tc, bwTiles = 2, bhTiles = 2) {
   const fx = document.getElementById("fx-layer"); if (!fx) return;
   const rc = getCellRect(tr, tc);
-  const cx = rc.x + cellSize + cellGap / 2, cy = rc.y + cellSize + cellGap / 2;
-  const cr1 = document.createElement("div"); cr1.className = "boss-slam-crater";
-  cr1.style.cssText = `left:${cx}px;top:${cy}px;width:${Math.round(cellSize * 2.1)}px;height:${Math.round(cellSize * 2.1)}px;`;
+  const cx = rc.x + (cellSize * bwTiles + cellGap * (bwTiles - 1)) / 2;
+  const cy = rc.y + (cellSize * bhTiles + cellGap * (bhTiles - 1)) / 2;
+  const cr1 = document.createElement("div"); cr1.className = "boss-slam-crater"; cr1.style.pointerEvents = "none";
+  cr1.style.cssText = `left:${cx}px;top:${cy}px;width:${Math.round(cellSize * 2.1)}px;height:${Math.round(cellSize * 2.1)}px;pointer-events:none;`;
   fx.appendChild(cr1); setTimeout(() => cr1.remove(), 660);
-  const cr2 = document.createElement("div"); cr2.className = "boss-slam-crater";
-  cr2.style.cssText = `left:${cx}px;top:${cy}px;width:${Math.round(cellSize * 1.5)}px;height:${Math.round(cellSize * 1.5)}px;border-color:#fb7185;animation-delay:0.09s;`;
+  const cr2 = document.createElement("div"); cr2.className = "boss-slam-crater"; cr2.style.pointerEvents = "none";
+  cr2.style.cssText = `left:${cx}px;top:${cy}px;width:${Math.round(cellSize * 1.5)}px;height:${Math.round(cellSize * 1.5)}px;border-color:#fb7185;animation-delay:0.09s;pointer-events:none;`;
   fx.appendChild(cr2); setTimeout(() => cr2.remove(), 740);
   const colors = ["#fde047", "#fb923c", "#f43f5e", "#cbd5e1"];
   for (let i = 0; i < 18; i++) {
     const ang = (i / 18) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
     const dist = cellSize * (1.2 + Math.random() * 1.15);
-    const sp = document.createElement("div"); sp.className = "fx-chip";
-    sp.style.cssText = `left:${cx}px;top:${cy}px;width:${5 + Math.random() * 5}px;height:${5 + Math.random() * 5}px;border-radius:3px;background:${colors[i % colors.length]};box-shadow:0 0 8px ${colors[i % colors.length]};`;
+    const sp = document.createElement("div"); sp.className = "fx-chip"; sp.style.pointerEvents = "none";
+    sp.style.cssText = `left:${cx}px;top:${cy}px;width:${5 + Math.random() * 5}px;height:${5 + Math.random() * 5}px;border-radius:3px;background:${colors[i % colors.length]};box-shadow:0 0 8px ${colors[i % colors.length]};pointer-events:none;`;
     sp.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(1) + "px");
     sp.style.setProperty("--dy", (Math.sin(ang) * dist).toFixed(1) + "px");
     fx.appendChild(sp); setTimeout(() => sp.remove(), 580);
@@ -898,15 +999,147 @@ function spawnBossSlamVfx(tr, tc) {
   triggerShake(true);
 }
 
+// Single landing-restore path for every leaping monster (2x2 dungeon boss,
+// 3x3 world boss, 2x2 elite/miniboss). Runs at the normal landing time, or
+// from the watchdog timer if that callback was ever lost; the generation
+// token makes whichever runs second a no-op. The finally block guarantees
+// the lock, telegraph flags and FX are reset and the grid re-rendered, so
+// the monster always returns to a clickable state.
+function finishBossLeapLanding(br, bc, tr, tc, m, gen) {
+  if (gen !== bossLeapGeneration) return;
+  bossLeapGeneration++;
+  bossLeapTimers.forEach(clearTimeout);
+  bossLeapTimers = [];
+
+  if (!inGame || isDead) { resetBossLeapState(m); return; }
+
+  // Locate the anchor where it actually is now (gravity/merge may have
+  // moved it while airborne) instead of trusting the take-off cell.
+  let curR = br, curC = bc;
+  if (grid[curR]?.[curC]?.id !== m.id || !grid[curR][curC].isBossAnchor) {
+    let found = null;
+    for (let r = 0; r < ROWS && !found; r++) for (let c = 0; c < COLS; c++) {
+      const cell = grid[r]?.[c];
+      if (cell && cell.isBossAnchor && cell.id === m.id) { found = { r, c }; break; }
+    }
+    if (!found) {
+      m.leapTelegraphed = false; m.leapTarget = null;
+      bossLeapLock = false; bossLeapStartedAt = 0;
+      clearBossLeapFx();
+      renderMineGrid(true);
+      return;
+    }
+    curR = found.r; curC = found.c;
+  }
+
+  const bwTiles = m.w || 2, bhTiles = m.h || 2;
+  const safeTr = Math.max(0, Math.min(ROWS - bhTiles, tr));
+  const safeTc = Math.max(0, Math.min(COLS - bwTiles, tc));
+
+  try {
+    const oldCells = [], newCells = [];
+    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) oldCells.push([curR + dr, curC + dc]);
+    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) newCells.push([safeTr + dr, safeTc + dc]);
+    const oldSet = new Set(oldCells.map(([r, c]) => `${r}_${c}`));
+    const newSet = new Set(newCells.map(([r, c]) => `${r}_${c}`));
+    const oldOnly = oldCells.filter(([r, c]) => !newSet.has(`${r}_${c}`));
+    const newOnly = newCells.filter(([r, c]) => !oldSet.has(`${r}_${c}`));
+
+    // Only clear cells that still belong to this monster; never wipe a
+    // different tile that moved into the old footprint meanwhile.
+    oldOnly.forEach(([r, c]) => {
+      if (grid[r]?.[c]?.id === m.id) grid[r][c] = createEmptyTile();
+    });
+    restoreHiddenLeapCells(m);
+
+    // Smash veins under the landing zone. Suppress fresh 2x2 spawns during
+    // the smash so breakTile cannot create a footprint under the boss, and
+    // hide (instead of deleting) anything left in the landing cells so it
+    // is restored on the next leap/kill and never fights for clicks.
+    let smashedCount = 0;
+    suppressBig2x2Spawn = true;
+    try {
+      newOnly.forEach(([r, c]) => {
+        let nt = grid[r]?.[c];
+        if (!nt || nt.type === "empty" || nt.id === m.id) return;
+        if (nt.type === "vein") {
+          breakTile(r, c, 1.0, nt.lockedGroupSize || 1, true, true);
+          smashedCount++;
+          nt = grid[r]?.[c];
+        }
+        if (nt && nt.id !== m.id && nt.type !== "empty" &&
+            (nt.type === "loot" || nt.type === "chest" || nt.type === "portal" || nt.type === "dynamite" ||
+             (nt.type === "monster" && !nt.isBossAnchor && !nt.isBossPart))) {
+          if (!Array.isArray(m._hiddenLootCells)) m._hiddenLootCells = [];
+          m._hiddenLootCells.push({ r, c, tile: nt });
+        }
+      });
+    } finally {
+      suppressBig2x2Spawn = false;
+    }
+
+    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) {
+      const rr = safeTr + dr, cc = safeTc + dc;
+      if (dr === 0 && dc === 0) grid[rr][cc] = m;
+      else grid[rr][cc] = { type: "monster", isBossPart: true, anchorRow: safeTr, anchorCol: safeTc, id: m.id };
+    }
+    if (smashedCount > 0) spawnFloatText(safeTr, safeTc, `撞碎 ${smashedCount} 礦脈！`, "crit", 0, -18);
+  } finally {
+    // Reset every interaction/collision flag so the landed 3x3 boss /
+    // 2x2 elite is immediately clickable again.
+    m.leapTelegraphed = false;
+    m.leapTarget = null;
+    m.merging = false;
+    m.chargingDir = null;
+    bossLeapLock = false;
+    bossLeapStartedAt = 0;
+    clearBossLeapFx();
+    updateAutoTargetPosition();
+    renderBossOverlay();
+    renderMineGrid(true);
+  }
+
+  const curStats = getHeroStats();
+  const res = applyIncomingDamage(m.atk * BOSS_LEAP_DMG_MULT - curStats.def, 10, safeTr, safeTc, m, "躍擊·暈眩", true);
+  const dmg = res.finalDmg;
+  AudioEngine.playBossSlam();
+  spawnBossSlamVfx(safeTr, safeTc, bwTiles, bhTiles);
+  if (res.parried) setTicker(`🛡️ 完美招架「${m.name}」躍擊落下！減傷 70%（受 ${dmg} 傷）＋10 怒氣`);
+  else setTicker(`💥 ${m.name} 躍擊落下造成 ${dmg} 點傷害，並擊暈你 2 秒！`);
+  updateHUD(); updateRageAndHpAuras();
+  if (state.hp <= 0) triggerPlayerDeath();
+  else applyPlayerStun(BOSS_LEAP_STUN_MS);
+  scheduleMergeCheck(550);
+}
+
 function executeBossLeap(br, bc, m, stats) {
-  const tgt = (m.leapTarget && (m.leapTarget.r !== br || m.leapTarget.c !== bc))
-    ? m.leapTarget
-    : chooseBossLeapTarget(br, bc, m.id);
+  if (bossLeapLock) return;
+  const bwTiles = m.w || 2, bhTiles = m.h || 2;
+  const overlapsOtherAnchor = (tr, tc) => {
+    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) {
+      const nt = grid[tr + dr]?.[tc + dc];
+      if (nt && nt.id !== m.id && (nt.isBossAnchor || nt.isBossPart)) return true;
+    }
+    return false;
+  };
+  let tgt = (m.leapTarget && (m.leapTarget.r !== br || m.leapTarget.c !== bc)) ? m.leapTarget : null;
+  if (tgt) {
+    // Clamp the telegraphed target to this monster's real footprint (the
+    // old 2x2-only target math let a 3x3 boss telegraph one cell past its
+    // actual landing cell), and re-pick if it is no longer valid.
+    tgt = {
+      r: Math.max(0, Math.min(ROWS - bhTiles, tgt.r)),
+      c: Math.max(0, Math.min(COLS - bwTiles, tgt.c)),
+    };
+    if ((tgt.r === br && tgt.c === bc) || overlapsOtherAnchor(tgt.r, tgt.c)) tgt = null;
+  }
+  if (!tgt) tgt = chooseBossLeapTarget(br, bc, m.id, bwTiles, bhTiles);
   if (!tgt) {
     m.leapTelegraphed = false; m.leapTarget = null;
+    clearBossLeapFx();
     const res = applyIncomingDamage(m.atk * BOSS_LEAP_DMG_MULT - stats.def, 10, br, bc, m, "躍擊·暈眩", true);
     const dmg = res.finalDmg;
-    AudioEngine.playBossSlam(); spawnBossSlamVfx(br, bc);
+    AudioEngine.playBossSlam(); spawnBossSlamVfx(br, bc, bwTiles, bhTiles);
     if (res.parried) setTicker(`🛡️ 招架「${m.name}」原地深淵躍擊！減傷 70%（受 ${dmg} 傷）＋10 怒氣`);
     else setTicker(`💥 ${m.name} 原地「深淵躍擊」重創 ${dmg} 傷害並擊暈你 2 秒！`);
     updateHUD(); updateRageAndHpAuras(); renderBossOverlay();
@@ -916,116 +1149,61 @@ function executeBossLeap(br, bc, m, stats) {
 
   const tr = tgt.r, tc = tgt.c;
   const sRc = getCellRect(br, bc), dRc = getCellRect(tr, tc);
-  const bw = cellSize * 2 + cellGap, bh = cellSize * 2 + cellGap;
+  const bw = cellSize * bwTiles + cellGap * (bwTiles - 1);
+  const bh = cellSize * bhTiles + cellGap * (bhTiles - 1);
   const dx = dRc.x - sRc.x, dy = dRc.y - sRc.y;
-  const bossEl = document.getElementById("boss-dom-" + m.id);
-  const layer = document.getElementById("boss-overlay-layer");
-  const targetEl = document.getElementById("boss-leap-target");
-  if (targetEl) targetEl.style.opacity = "0.55";
 
-  // Spawn growing ground shadow under the target landing zone
-  let shadowEl = null;
-  if (layer) {
-    shadowEl = document.createElement("div");
-    shadowEl.id = "boss-air-shadow"; shadowEl.className = "boss-air-shadow";
-    shadowEl.style.cssText = `left:${dRc.x}px;top:${dRc.y}px;width:${bw}px;height:${bh}px;transform:scale(0.32);opacity:0.25;`;
-    layer.appendChild(shadowEl);
-    if (shadowEl.animate) {
-      shadowEl.animate([
-        { transform: "scale(0.30)", opacity: 0.22 },
-        { transform: "scale(0.55)", opacity: 0.45, offset: 0.45 },
-        { transform: "scale(1.06)", opacity: 0.90 }
-      ], { duration: 580, easing: "ease-in", fill: "forwards" });
-    }
-  }
-
+  // Lock and schedule landing + watchdog BEFORE any visual work, so an
+  // animation/audio exception can never leave bossLeapLock stuck on.
   bossLeapLock = true;
-  AudioEngine.playBossLeapJump();
-  if (bossEl) {
-    bossEl.classList.remove("is-leap-crouch");
-    bossEl.style.zIndex = "26";
-    const apexLift = Math.max(125, cellSize * 2.1);
-    if (bossEl.animate) {
-      bossEl.animate([
-        { transform: "translate(0px, 0px) scale(1.12, 0.84)" },
-        { transform: `translate(${(dx * 0.28).toFixed(1)}px, ${(dy * 0.25 - apexLift).toFixed(1)}px) scale(0.94, 1.16)`, offset: 0.30 },
-        { transform: `translate(${(dx * 0.90).toFixed(1)}px, ${(dy - apexLift * 0.88).toFixed(1)}px) scale(1.26, 1.26)`, offset: 0.68 },
-        { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(1.22, 0.80)` }
-      ], { duration: 580, easing: "cubic-bezier(0.30, 0.05, 0.68, 0.22)", fill: "forwards" });
-    } else {
-      bossEl.style.transition = "transform 560ms cubic-bezier(0.30, 0.05, 0.68, 0.22)";
-      bossEl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+  bossLeapStartedAt = performance.now();
+  const gen = ++bossLeapGeneration;
+  bossLeapTimers.push(setTimeout(() => finishBossLeapLanding(br, bc, tr, tc, m, gen), 590));
+  bossLeapTimers.push(setTimeout(() => finishBossLeapLanding(br, bc, tr, tc, m, gen), 1600));
+
+  try {
+    const bossEl = document.getElementById("boss-dom-" + m.id);
+    const layer = document.getElementById("boss-overlay-layer");
+    const targetEl = document.getElementById("boss-leap-target-" + m.id);
+    if (targetEl) targetEl.style.opacity = "0.55";
+
+    // Growing ground shadow under the target landing zone.
+    if (layer) {
+      const shadowEl = document.createElement("div");
+      shadowEl.id = "boss-air-shadow"; shadowEl.className = "boss-air-shadow";
+      shadowEl.style.cssText = `left:${dRc.x}px;top:${dRc.y}px;width:${bw}px;height:${bh}px;transform:scale(0.32);opacity:0.25;pointer-events:none;`;
+      layer.appendChild(shadowEl);
+      if (shadowEl.animate) {
+        shadowEl.animate([
+          { transform: "scale(0.30)", opacity: 0.22 },
+          { transform: "scale(0.55)", opacity: 0.45, offset: 0.45 },
+          { transform: "scale(1.06)", opacity: 0.90 }
+        ], { duration: 580, easing: "ease-in", fill: "forwards" });
+      }
     }
+
+    AudioEngine.playBossLeapJump();
+    if (bossEl) {
+      bossEl.classList.remove("is-leap-crouch");
+      bossEl.style.zIndex = "26";
+      bossEl.style.pointerEvents = "none";
+      const apexLift = Math.max(125, cellSize * 2.1);
+      if (bossEl.animate) {
+        bossEl.animate([
+          { transform: "translate(0px, 0px) scale(1.12, 0.84)" },
+          { transform: `translate(${(dx * 0.28).toFixed(1)}px, ${(dy * 0.25 - apexLift).toFixed(1)}px) scale(0.94, 1.16)`, offset: 0.30 },
+          { transform: `translate(${(dx * 0.90).toFixed(1)}px, ${(dy - apexLift * 0.88).toFixed(1)}px) scale(1.26, 1.26)`, offset: 0.68 },
+          { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(1.22, 0.80)` }
+        ], { duration: 580, easing: "cubic-bezier(0.30, 0.05, 0.68, 0.22)", fill: "forwards" });
+      } else {
+        bossEl.style.transition = "transform 560ms cubic-bezier(0.30, 0.05, 0.68, 0.22)";
+        bossEl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      }
+    }
+  } catch (_) {
+    // Visual/audio only: the landing timers above still restore the grid,
+    // flags and lock even if the animation could not start.
   }
-
-  bossLeapTimers.push(setTimeout(() => {
-    if (!inGame || isDead || !grid[br]?.[bc] || grid[br][bc].id !== m.id) {
-      resetBossLeapState();
-      return;
-    }
-
-    const bwTiles = m.w || 2, bhTiles = m.h || 2;
-    const safeTr = Math.max(0, Math.min(ROWS - bhTiles, tr));
-    const safeTc = Math.max(0, Math.min(COLS - bwTiles, tc));
-    const oldCells = [];
-    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) oldCells.push([br + dr, bc + dc]);
-    const newCells = [];
-    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) newCells.push([safeTr + dr, safeTc + dc]);
-    const oldSet = new Set(oldCells.map(([r, c]) => `${r}_${c}`));
-    const newSet = new Set(newCells.map(([r, c]) => `${r}_${c}`));
-    const oldOnly = oldCells.filter(([r, c]) => !newSet.has(`${r}_${c}`));
-    const newOnly = newCells.filter(([r, c]) => !oldSet.has(`${r}_${c}`));
-
-    const prevHidden = m._hiddenLootCells || [];
-    m._hiddenLootCells = [];
-    oldOnly.forEach(([r, c]) => {
-      if (grid[r]?.[c]) grid[r][c] = createEmptyTile();
-    });
-    for (const h of prevHidden) {
-      if (grid[h.r]?.[h.c]?.type === "empty") {
-        grid[h.r][h.c] = h.tile;
-        spawnBurst(h.r, h.c, "portal-blue", 0.72);
-      }
-    }
-    // Smash all veins directly under the landing zone so they never get stuck
-    let smashedCount = 0;
-    newOnly.forEach(([r, c]) => {
-      const nt = grid[r]?.[c];
-      if (!nt || nt.type === "empty" || nt.id === m.id) return;
-      if (nt.type === "vein") {
-        breakTile(r, c, 1.0, nt.lockedGroupSize || 1, true, true);
-        smashedCount++;
-      }
-      const after = grid[r]?.[c];
-      if (after && after.id !== m.id && (after.type === "loot" || after.type === "chest" || after.type === "portal" || after.type === "dynamite")) {
-        m._hiddenLootCells.push({ r, c, tile: after });
-      }
-    });
-    for (let dr = 0; dr < bhTiles; dr++) for (let dc = 0; dc < bwTiles; dc++) {
-      const rr = safeTr + dr, cc = safeTc + dc;
-      if (dr === 0 && dc === 0) grid[rr][cc] = m;
-      else grid[rr][cc] = { type: "monster", isBossPart: true, anchorRow: safeTr, anchorCol: safeTc, id: m.id };
-    }
-    if (smashedCount > 0) spawnFloatText(safeTr, safeTc, `撞碎 ${smashedCount} 礦脈！`, "crit", 0, -18);
-
-    m.leapTelegraphed = false;
-    m.leapTarget = null;
-    updateAutoTargetPosition();
-    bossLeapLock = false;
-    renderMineGrid(true);
-
-    const curStats = getHeroStats();
-    const res = applyIncomingDamage(m.atk * BOSS_LEAP_DMG_MULT - curStats.def, 10, tr, tc, m, "躍擊·暈眩", true);
-    const dmg = res.finalDmg;
-    AudioEngine.playBossSlam();
-    spawnBossSlamVfx(tr, tc);
-    if (res.parried) setTicker(`🛡️ 完美招架「${m.name}」躍擊落下！減傷 70%（受 ${dmg} 傷）＋10 怒氣`);
-    else setTicker(`💥 ${m.name} 躍擊落下造成 ${dmg} 點傷害，並擊暈你 2 秒！`);
-    updateHUD(); updateRageAndHpAuras();
-    if (state.hp <= 0) triggerPlayerDeath();
-    else applyPlayerStun(BOSS_LEAP_STUN_MS);
-    scheduleMergeCheck(550);
-  }, 590));
 }
 
 
@@ -1080,8 +1258,9 @@ function buildTileInnerHTML(t) {
     else if (t.lootKind === "relic") icon = renderRelicSVG(Math.round(cellSize * 0.66));
     else if (t.lootKind === "recipe") icon = renderRecipeSVG(Math.round(cellSize * 0.62));
     else if (t.lootKind === "key") icon = renderKeySVG(Math.round(cellSize * 0.72));
+    else if (t.lootKind === "pet" && t.pet) icon = `<span class="loot-pet-icon" data-rarity="${t.pet.rarity}">${PET_TYPES[t.pet.type].icon}</span>`;
     const pillar = (isAncient || isKey) ? `<div class="ancient-light-pillar ${isKey ? "key" : ""}"></div><div class="ancient-aura-ring"></div><div class="ancient-mote" style="left:24%;bottom:22%;--mx:-7px;--mdur:1.6s;--mdelay:0s;"></div><div class="ancient-mote" style="left:70%;bottom:26%;--mx:8px;--mdur:1.8s;--mdelay:0.7s;"></div>` : "";
-    return `${pillar}<div class="loot-rarity-glow ${t.rarity || "common"}"></div><div class="loot-bob">${icon}</div>${t.qty && t.qty > 1 ? `<div class="loot-qty">×${t.qty}</div>` : ""}${isKey ? `<div class="chest-badge ready" style="top:-3px;">🔑鑰匙</div>` : ""}`;
+    return `${pillar}<div class="loot-rarity-glow ${t.rarity || "common"}"></div><div class="loot-bob">${icon}</div>${t.qty && t.qty > 1 ? `<div class="loot-qty">×${t.qty}</div>` : ""}${isKey ? `<div class="chest-badge ready" style="top:-3px;">🔑鑰匙</div>` : ""}${t.lootKind === "pet" ? `<div class="chest-badge pet-drop-badge" style="top:-3px;">🐾寵物</div>` : ""}`;
   }
   if (t.type === "dynamite") return `<div class="${t.armed ? "dyn-armed" : ""}" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;">${renderDynamiteSVG()}</div>`;
   if (t.type === "portal") {
@@ -1134,6 +1313,7 @@ function renderMineGrid(skipAnim = false) {
       cell.classList.add("loot-tile");
       if (t.lootKind === "relic" || t.rarity === "ancient") cell.classList.add("is-ancient-drop");
       if (t.lootKind === "key") cell.classList.add("is-key-drop");
+      if (t.lootKind === "pet") cell.classList.add("is-pet-drop");
     }
     cell.innerHTML = buildTileInnerHTML(t);
     if (t.type === "monster" && t._justPopped) { cell.classList.add("merge-transform-pop"); delete t._justPopped; }
@@ -1337,11 +1517,27 @@ function updateAutoTargetPosition() {
 function applyColumnGravity() {
   if (inDungeon) { updateAutoTargetPosition(); renderMineGrid(true); updateHUD(); syncCombatBgm(); scheduleMergeCheck(480); return; }
   for (let c = 0; c < COLS; c++) {
-    const survivors = [];
-    for (let r = 0; r < ROWS; r++) { const t = grid[r][c]; if (t && t.type !== "empty") survivors.push({ tile: t, oldRow: r }); }
-    const emptyCount = ROWS - survivors.length; let writeR = 0;
-    for (let i = 0; i < emptyCount; i++) grid[writeR++][c] = createEmptyTile();
-    for (const s of survivors) { const fd = writeR - s.oldRow; if (fd > 0) s.tile._fallDist = fd; grid[writeR++][c] = s.tile; }
+    // Multi-tile monsters (2x2 / 3x3 anchors and their parts) are fixed
+    // obstacles: compact each column segment above/below them instead of
+    // letting anchor and parts fall by different amounts, which tore the
+    // footprint apart and left stale anchorRow/anchorCol click cells.
+    let segStart = 0;
+    while (segStart < ROWS) {
+      const head = grid[segStart][c];
+      if (head && (head.isBossAnchor || head.isBossPart)) { segStart++; continue; }
+      let segEnd = segStart;
+      while (segEnd < ROWS) {
+        const t = grid[segEnd][c];
+        if (t && (t.isBossAnchor || t.isBossPart)) break;
+        segEnd++;
+      }
+      const survivors = [];
+      for (let r = segStart; r < segEnd; r++) { const t = grid[r][c]; if (t && t.type !== "empty") survivors.push({ tile: t, oldRow: r }); }
+      const emptyCount = (segEnd - segStart) - survivors.length; let writeR = segStart;
+      for (let i = 0; i < emptyCount; i++) grid[writeR++][c] = createEmptyTile();
+      for (const s of survivors) { const fd = writeR - s.oldRow; if (fd > 0) s.tile._fallDist = fd; grid[writeR++][c] = s.tile; }
+      segStart = segEnd;
+    }
   }
   updateAutoTargetPosition(); renderMineGrid(false); updateHUD(); syncCombatBgm();
   const pu = getPushUpState();
@@ -1415,7 +1611,7 @@ function commitChestItems(items) {
     }
   }
   if (skippedFull > 0) {
-    showToast(`📦 背包已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），有 ${skippedFull} 項道具無法拾取！`);
+    showBagFullCenterToast("背包已滿");
   }
   AudioEngine.playPickup();
   const bagBtn = document.getElementById("hud-bag-btn"); if (bagBtn) { bagBtn.classList.remove("bag-bump"); void bagBtn.offsetWidth; bagBtn.classList.add("bag-bump"); }
@@ -1648,7 +1844,7 @@ function canMonsterMerge(t) {
 function scheduleMergeCheck(delayMs = 460) {
   if (mergeTimer) clearTimeout(mergeTimer);
   const sid = mergeSessionId;
-  mergeTimer = setTimeout(() => { if (sid === mergeSessionId && inGame && !isDead && !modalOpen && !mergeLock && !chargeLock && !pushUpLock) checkMonsterMerges(sid); }, delayMs);
+  mergeTimer = setTimeout(() => { if (sid === mergeSessionId && inGame && !isDead && !modalOpen && !mergeLock && !chargeLock && !bossLeapLock && !pushUpLock) checkMonsterMerges(sid); }, delayMs);
 }
 function checkMonsterMerges(sid) {
   const rarePairs = [], normalPairs = [];
@@ -1663,26 +1859,49 @@ function checkMonsterMerges(sid) {
   const p = rarePairs[0] || normalPairs[0]; if (p) executeMonsterMerge(p.ar, p.ac, p.br, p.bc, sid);
 }
 function executeMonsterMerge(ar, ac, br, bc, sid) {
+  if (mergeLock) return;
   const src = grid[ar]?.[ac], dst = grid[br]?.[bc];
   if (!canMonsterMerge(src) || !canMonsterMerge(dst)) return;
-  mergeLock = true; src.merging = true; dst.merging = true;
+  mergeLock = true; mergeLockStartedAt = performance.now();
+  const gen = ++mergeLockGeneration;
+  src.merging = true; dst.merging = true;
   const nextTier = src.tier === "normal" ? "rare" : "elite";
   const fx = document.getElementById("fx-layer"), sr = getCellRect(ar, ac);
   const jp = document.createElement("div"); jp.className = "merge-jumper";
-  jp.style.cssText = `left:${sr.x}px;top:${sr.y}px;width:${sr.w}px;height:${sr.h}px;`;
+  jp.style.cssText = `left:${sr.x}px;top:${sr.y}px;width:${sr.w}px;height:${sr.h}px;pointer-events:none;`;
   jp.innerHTML = renderMonsterSVG(src.monsterId, src.tier, false);
   if (fx) fx.appendChild(jp); AudioEngine.playMergeJump();
   setTimeout(() => {
     jp.remove();
-    if (sid !== mergeSessionId || !inGame || isDead) { mergeLock = false; return; }
-    const pool = FLOOR_THEMES[currentFloorIdx].monsters, alt = pool.filter(m => m !== dst.monsterId);
-    const evolved = createMonsterTile(currentFloorIdx, nextTier, alt[Math.floor(Math.random() * alt.length)] || pool[0], false);
-    evolved._justPopped = true; grid[br][bc] = evolved; grid[ar][ac] = createEmptyTile();
-    AudioEngine.playMergeTransform(nextTier);
-    spawnBurst(br, bc, nextTier === "elite" ? "merge-elite" : "merge", 1.55);
-    spawnFloatText(br, bc, nextTier === "elite" ? "進化！菁英" : "合體！稀有", nextTier === "elite" ? "merge-elite" : "merge", 0, -14);
-    applyColumnGravity(); mergeLock = false; scheduleMergeCheck(600);
+    if (gen !== mergeLockGeneration) return;
+    mergeLockGeneration++; mergeLockStartedAt = 0;
+    if (sid !== mergeSessionId || !inGame || isDead) {
+      mergeLock = false; src.merging = false; dst.merging = false;
+      if (inGame && !isDead) renderMineGrid(true);
+      return;
+    }
+    try {
+      const pool = FLOOR_THEMES[currentFloorIdx].monsters, alt = pool.filter(m => m !== dst.monsterId);
+      const evolved = createMonsterTile(currentFloorIdx, nextTier, alt[Math.floor(Math.random() * alt.length)] || pool[0], false);
+      evolved._justPopped = true; grid[br][bc] = evolved; grid[ar][ac] = createEmptyTile();
+      AudioEngine.playMergeTransform(nextTier);
+      spawnBurst(br, bc, nextTier === "elite" ? "merge-elite" : "merge", 1.55);
+      spawnFloatText(br, bc, nextTier === "elite" ? "進化！菁英" : "合體！稀有", nextTier === "elite" ? "merge-elite" : "merge", 0, -14);
+      applyColumnGravity();
+    } finally {
+      mergeLock = false; src.merging = false; dst.merging = false;
+      scheduleMergeCheck(600);
+    }
   }, 440);
+  // Watchdog: if the landing callback above is ever lost, restore both
+  // monsters to a normal clickable state instead of leaving mergeLock on.
+  setTimeout(() => {
+    if (gen !== mergeLockGeneration || !mergeLock) return;
+    mergeLockGeneration++; mergeLock = false; mergeLockStartedAt = 0;
+    src.merging = false; dst.merging = false;
+    jp.remove();
+    if (inGame && !isDead) { renderMineGrid(true); scheduleMergeCheck(600); }
+  }, 1600);
 }
 
 function chooseValidChargeDir(r, c) {
@@ -1697,6 +1916,7 @@ function chooseValidChargeDir(r, c) {
   return valid.length ? valid[Math.floor(Math.random() * valid.length)] : null;
 }
 function executeFlameCharge(r, c, m, stats) {
+  if (chargeLock) return;
   const dir = m.chargingDir; m.chargingDir = null;
   const res = applyIncomingDamage(m.atk * 1.5 - stats.def, 9, r, c, m, "火焰衝撞", true, true);
   const dmg = res.finalDmg;
@@ -1707,7 +1927,19 @@ function executeFlameCharge(r, c, m, stats) {
     setTicker(res.parried ? `🛡️ 招架「${m.name}」火焰爆裂！減傷 70%（受 ${dmg} 傷）＋10 怒氣` : `🔥 ${m.name} 原地引爆「火焰衝撞」造成 ${dmg} 傷害！`); renderMineGrid(true);
     if (state.hp <= 0) triggerPlayerDeath(); return;
   }
-  chargeLock = true; let cr = r, cc = c, snatched = 0, burned = 0; spawnGroundFlame(cr, cc);
+  chargeLock = true; chargeLockStartedAt = performance.now();
+  const chargeGen = ++chargeLockGeneration;
+  const finishCharge = () => {
+    if (chargeGen !== chargeLockGeneration) return;
+    chargeLockGeneration++; chargeLock = false; chargeLockStartedAt = 0;
+    applyColumnGravity();
+    if (state.hp <= 0) triggerPlayerDeath();
+  };
+  // Schedule the unlock (and a watchdog) before moving, so an exception in
+  // the charge loop can never leave chargeLock stuck on.
+  setTimeout(finishCharge, 220);
+  setTimeout(finishCharge, 1400);
+  let cr = r, cc = c, snatched = 0, burned = 0; spawnGroundFlame(cr, cc);
   while (true) {
     const nr = cr + dir.dr, nc = cc + dir.dc;
     if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) break;
@@ -1731,9 +1963,11 @@ function executeFlameCharge(r, c, m, stats) {
     grid[cr][cc] = createEmptyTile(); grid[nr][nc] = m; cr = nr; cc = nc; spawnGroundFlame(cr, cc);
   }
   if (autoTarget && autoTarget.id === m.id) { autoTarget.row = cr; autoTarget.col = cc; }
+  // Render the already-moved grid immediately so the visual position and
+  // the click cells never disagree while chargeLock is still on.
+  renderMineGrid(true);
   spawnFloatText(cr, cc, `${fcTag}火焰衝撞 -${dmg}`, res.parried ? "parry" : "crit");
   setTicker((res.parried ? `🛡️ 招架「${m.name}」火焰衝撞！受 ${dmg} 傷＋10 怒氣` : `🔥 ${m.name} 向${dir.name}衝撞造成 ${dmg} 傷害`) + (burned ? `（焚毀${burned}礦）` : "") + (snatched ? `（奪取${snatched}物）` : ""));
-  setTimeout(() => { chargeLock = false; applyColumnGravity(); if (state.hp <= 0) triggerPlayerDeath(); }, 220);
 }
 
 /* =====================================================================
@@ -1743,12 +1977,13 @@ function placeLootOrFallbackToBag(r, c, lootTile) {
   if (!grid[r]?.[c] || grid[r][c].type === "empty") { grid[r][c] = lootTile; return true; }
   for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) if (!grid[rr][cc] || grid[rr][cc].type === "empty") { grid[rr][cc] = lootTile; return true; }
   if (!collectLootTile(lootTile, r, c, true)) {
-    showToast(`📦 背包已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），無法拾取道具！`);
+    showBagFullCenterToast("背包已滿");
     saveState(); updateHUD();
   }
   return false;
 }
 
+let pendingPetDrop = null; // { r, c, pet, linkCount } — that cell drops only the pet
 function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = false, skipRage = false) {
   const t = grid[r]?.[c]; if (!t || t.type !== "vein") return;
   const effLink = Math.max(bonusLinkSize, t.lockedGroupSize || 1);
@@ -1757,6 +1992,19 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
   spawnOreShatterFx(r, c, t.lv);
   if (!skipRage) addRage(t.isSpecial ? 4 : 2);
   if (inDungeon) dungeonVeinsBroken++;
+  if (pendingPetDrop && pendingPetDrop.r === r && pendingPetDrop.c === c) {
+    // Pet drop cell is mutually exclusive: no ore/gold/equip/scroll/relic/
+    // monster/portal from this cell — the pet object stays here to pick up.
+    const { pet, linkCount } = pendingPetDrop;
+    pendingPetDrop = null;
+    grid[r][c] = createLootTile("pet", { pet });
+    spawnPetDropFx(r, c, pet);
+    spawnBurst(r, c, "stairs", 1.5);
+    const def = PET_TYPES[pet.type], rar = RARITIES[pet.rarity];
+    spawnFloatText(r, c, `${def.icon} ${rar.name}寵物！`, "crit", 0, -16);
+    setTicker(`🐾 連結×${linkCount}！${rar.name}・${def.name}寵物「${pet.name}」掉落在場上，點擊拾取（裝備後生效）`);
+    return;
+  }
 
   if (inDungeon && t.hasStairs && !dungeonStairsSpawned) {
     dungeonStairsSpawned = true; grid[r][c] = createPortalTile("stairs");
@@ -1776,7 +2024,7 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
   const mRate = inDungeon ? (dungeonFloor === 3 ? 0.09 : 0.16) : theme.monsterRate;
   if (!inDungeon && !hasWildMiniBossOnGrid() && Math.random() < WILD_MINIBOSS_SPAWN_RATE) {
     const mb = createMonsterTile(currentFloorIdx, null, null, true);
-    if (Math.random() < 0.35 && trySpawn2x2Monster(r, c, mb)) {
+    if (!suppressBig2x2Spawn && Math.random() < 0.35 && trySpawn2x2Monster(r, c, mb)) {
       setTicker("💥 巨型 2×2 小 BOSS 撞破四格礦脈現身（強度+100%）！");
     } else {
       grid[r][c] = mb;
@@ -1786,7 +2034,7 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
   }
   if (Math.random() < mRate && countActiveEnemiesAll() < 12) {
     const mon = createMonsterTile(currentFloorIdx);
-    if (mon.tier === "elite" && Math.random() < 0.28 && trySpawn2x2Monster(r, c, mon)) {
+    if (mon.tier === "elite" && !suppressBig2x2Spawn && Math.random() < 0.28 && trySpawn2x2Monster(r, c, mon)) {
       setTicker("💥 巨型 2×2 菁英怪撞破四格礦脈現身（強度+100%）！");
     } else {
       grid[r][c] = mon;
@@ -1819,15 +2067,46 @@ function hitVeinAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false) {
   const dmg = Math.max(1, Math.round(getHeroStats().atk * dmgMult));
   const group = (!skipRage && t.isSpecial) ? getLinkedGroupAt(r, c) : null;
   if (group && group.length >= 2) {
-    const bonusMult = 1 + (group.length - 1) * 0.22; let broke = false;
+    // Linked group shares one life pool. Baseline = highest current hp in
+    // the group (maxHp synced separately to the highest cap), written back
+    // to every cell, so the chain takes damage and breaks together and
+    // residual hp can never get stuck.
+    let groupHp = 0, groupMaxHp = 0;
+    for (const [gr, gc] of group) {
+      const gt = grid[gr]?.[gc];
+      if (gt && gt.type === "vein") {
+        groupHp = Math.max(groupHp, gt.hp || 0);
+        groupMaxHp = Math.max(groupMaxHp, gt.maxHp || 0, gt.hp || 0);
+      }
+    }
+    const nextHp = Math.max(0, groupHp - dmg);
+    const bonusMult = 1 + (group.length - 1) * 0.22;
+    let broke = false, firstBroken = null;
     for (const [gr, gc] of group) {
       const gt = grid[gr]?.[gc]; if (!gt || gt.type !== "vein") continue;
+      gt.hp = nextHp; gt.maxHp = groupMaxHp;
       gt.lockedGroupSize = Math.max(gt.lockedGroupSize || 1, group.length);
-      gt.hp -= dmg; spawnFloatText(gr, gc, `-${dmg}`, "dmg");
-      if (gt.hp <= 0) { breakTile(gr, gc, bonusMult, group.length, false, skipRage); broke = true; }
+      spawnFloatText(gr, gc, `-${dmg}`, "dmg");
+    }
+    if (nextHp <= 0) {
+      if (group.length >= 4) {
+        const droppedPet = rollPetDropPet(group.length);
+        if (droppedPet) pendingPetDrop = { r: group[0][0], c: group[0][1], pet: droppedPet, linkCount: group.length };
+      }
+      for (const [gr, gc] of group) {
+        const gt = grid[gr]?.[gc]; if (!gt || gt.type !== "vein") continue;
+        gt.lockedGroupSize = group.length;
+        breakTile(gr, gc, bonusMult, group.length, false, skipRage);
+        broke = true; if (!firstBroken) firstBroken = [gr, gc];
+      }
+      cachedLinkedGroups = [];
+      pendingPetDrop = null; // safety: never leak a reservation across hits
     }
     AudioEngine.playHit(t.lv >= 4 ? "crystal" : t.lv === 3 ? "metal" : "stone");
-    if (!skipRage) addRage(3); if (!skipRender) renderMineGrid(!broke); return broke;
+    if (!skipRage) addRage(3);
+    if (!skipRender) renderMineGrid(!broke);
+    if (broke) scheduleMergeCheck(480);
+    return broke;
   }
   t.hp -= dmg; AudioEngine.playHit(t.lv >= 4 ? "crystal" : t.lv === 3 ? "metal" : "stone");
   spawnFloatText(r, c, `-${dmg}`, dmgMult > 1 ? "crit" : "dmg");
@@ -1848,12 +2127,7 @@ function handleEnemyKilled(r, c, t) {
   if (isBoss) {
     const _bw = t.w || 2, _bh = t.h || 2;
     for (let rr = r; rr < r + _bh; rr++) for (let cc = c; cc < c + _bw; cc++) if (grid[rr]?.[cc]) grid[rr][cc] = createEmptyTile();
-    if (t._hiddenLootCells && t._hiddenLootCells.length) {
-      for (const h of t._hiddenLootCells) {
-        if (grid[h.r]?.[h.c]?.type === "empty") grid[h.r][h.c] = h.tile;
-      }
-      t._hiddenLootCells = [];
-    }
+    restoreHiddenLeapCells(t);
     if (t.isWorldBoss) {
       if (!state.worldBossCleared) state.worldBossCleared = {};
       state.worldBossCleared[t.worldBossFloorIdx] = true;
@@ -1862,7 +2136,7 @@ function handleEnemyKilled(r, c, t) {
     }
   }
   else grid[r][c] = createEmptyTile();
-  if (isBoss) resetBossLeapState();
+  if (isBoss) resetBossLeapState(t);
   const baseEq = isBoss ? 0.325
     : isMini ? (0.14 * ELITE_MINIBOSS_EQUIP_DROP_MULT)
     : t.tier === "elite" ? ((inDungeon ? 0.26 : 0.19) * ELITE_MINIBOSS_EQUIP_DROP_MULT)
@@ -1942,7 +2216,15 @@ function handleEnemyKilled(r, c, t) {
     }
     }
   if (inDungeon && isBoss && !t.isWorldBoss && !hasPortalOnGrid("exit")) {
-    dungeonPortalSpawned = true; grid[r][c] = createPortalTile("exit");
+    dungeonPortalSpawned = true;
+    // Don't overwrite a restored hidden tile / boss loot at the anchor cell.
+    let exitR = r, exitC = c;
+    if (grid[exitR]?.[exitC]?.type !== "empty") {
+      outer: for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) {
+        if (grid[rr]?.[cc]?.type === "empty") { exitR = rr; exitC = cc; break outer; }
+      }
+    }
+    grid[exitR][exitC] = createPortalTile("exit");
     spawnBurst(r, c, "portal-blue", 1.8); setTicker("🔵 BOSS 已擊敗！出現返回採礦區的藍色傳送門！");
   }
   if (autoTarget && autoTarget.id === t.id) autoTarget = null;
@@ -1950,12 +2232,14 @@ function handleEnemyKilled(r, c, t) {
 }
 
 function hitEnemyAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false, txtCls = null) {
-  let t = grid[r]?.[c]; if (!t || t.type !== "monster") return false;
-  if (t.isBossPart) { r = t.anchorRow; c = t.anchorCol; t = grid[r]?.[c]; } if (!t) return false;
+  const resolved = resolveMonsterAt(r, c); if (!resolved) return false;
+  r = resolved.row; c = resolved.col;
+  const t = resolved.tile;
   const isCrit = Math.random() < 0.14;
   const dmg = Math.max(1, Math.round(getHeroStats().atk * dmgMult * (isCrit ? 1.65 : 1.0)));
   t.hp -= dmg;
-  if (!skipRage) AudioEngine.playSlash(isCrit);
+  if (isCrit) AudioEngine.playCritSlash();
+  else if (!skipRage) AudioEngine.playSlash(false);
   spawnSlashFx(r, c, dmgMult > 1 || isCrit, !!t.isBossAnchor); flashEnemyTile(t);
   spawnFloatText(r, c, (isCrit ? "暴擊 -" : "-") + dmg, txtCls || (isCrit ? "crit" : "dmg"));
   if (!skipRage) addRage(4);
@@ -1979,7 +2263,7 @@ function collectLootTile(t, r, c, silent = false) {
     AudioEngine.playHeal(); updateRageAndHpAuras(); updateHUD(); saveState(); return true;
   }
   if (t.lootKind === "ore") {
-    if (!canAddToBag("ore", t.oreId)) { if (!silent) showToast(`📦 礦物欄已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先回村莊整理！`); return false; }
+    if (!canAddToBag("ore", t.oreId)) { if (!silent) showBagFullCenterToast("礦物欄已滿"); return false; }
     state.ores[t.oreId] = (state.ores[t.oreId] || 0) + (t.qty || 1);
     if (!silent) { spawnFloatText(r, c, `+${t.qty || 1} ${ORES[t.oreId].name}`, "loot"); AudioEngine.playPickup(); }
     updateHUD(); saveState(); return true;
@@ -1989,21 +2273,34 @@ function collectLootTile(t, r, c, silent = false) {
     const reqQty = t.qty || 1;
     const remCap = Math.max(0, POTION_MAX_CARRY - getTotalBagPotions());
     if (remCap <= 0) { if (!silent) showToast(`🧪 藥水已達攜帶上限（${POTION_MAX_CARRY}/${POTION_MAX_CARRY} 瓶）！`); return false; }
-    if (!canAddToBag("potion", t.potionId)) { if (!silent) showToast(`📦 道具欄已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先回村莊整理！`); return false; }
+    if (!canAddToBag("potion", t.potionId)) { if (!silent) showBagFullCenterToast("道具欄已滿"); return false; }
     const addQty = Math.min(reqQty, remCap);
     state.potions[t.potionId] = (state.potions[t.potionId] || 0) + addQty;
     if (!silent) { spawnFloatText(r, c, `+${addQty} ${POTIONS[t.potionId].name}`, "loot"); AudioEngine.playPickup(); }
     updateHUD(); saveState(); return true;
   }
   if (t.lootKind === "equip") {
-    if (!canAddToBag("equip")) { if (!silent) showToast(`📦 裝備欄已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先回村莊整理！`); return false; }
+    if (!canAddToBag("equip")) { if (!silent) showBagFullCenterToast("裝備欄已滿"); return false; }
     t.equip.isNew = true;
     state.bagEquip.push(t.equip); state.unreadBag = (state.unreadBag || 0) + 1;
     if (!silent) { spawnFloatText(r, c, `獲得 ${t.equip.name}`, t.equip.rarity === "ancient" ? "crit" : "bonus"); AudioEngine.playPickup(); }
     updateHUD(); saveState(); return true;
   }
+  if (t.lootKind === "pet" && t.pet) {
+    if (!addPetToBag(t.pet)) { if (!silent) showBagFullCenterToast("道具欄已滿"); return false; }
+    const def = PET_TYPES[t.pet.type], rar = RARITIES[t.pet.rarity];
+    state.unreadBag = (state.unreadBag || 0) + 1;
+    if (!silent) {
+      spawnFloatText(r, c, `${def.icon} 獲得${rar.name}寵物！`, "crit");
+      spawnBurst(r, c, "stairs", 1.3);
+      AudioEngine.playPickup();
+    }
+    setTicker(`🐾 已拾取${rar.name}・${def.name}寵物「${t.pet.name}」，放入道具欄（至人物欄寵物槽裝備後生效）`);
+    showToast(`${def.icon} 獲得${rar.name}寵物「${t.pet.name}」，已放入道具欄`);
+    updateHUD(); saveState(); return true;
+  }
   if (t.lootKind === "relic") {
-    if (!canAddToBag("relic")) { if (!silent) showToast(`📦 遺物欄已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先回村莊整理！`); return false; }
+    if (!canAddToBag("relic")) { if (!silent) showBagFullCenterToast("遺物欄已滿"); return false; }
     state.relics.push(t.relic); state.unreadBag = (state.unreadBag || 0) + 1;
     if (!silent) { spawnFloatText(r, c, "古代遺物！", "crit"); AudioEngine.playPickup(); }
     updateHUD(); saveState(); return true;
@@ -2028,9 +2325,10 @@ function detonateDynamiteById(id) {
     if (nt.type === "vein") breakTile(rr, cc, 1.0, nt.lockedGroupSize || 1, true);
     else if (nt.type === "dynamite" && !nt.armed) triggerDynamite(rr, cc);
     else if (nt.type === "monster") {
-      let mr = rr, mc = cc, mt = nt;
-      if (mt.isBossPart) { mr = mt.anchorRow; mc = mt.anchorCol; mt = grid[mr][mc]; }
-      if (!mt || hitIds.has(mt.id)) continue; hitIds.add(mt.id);
+      const resolved = resolveMonsterAt(rr, cc);
+      if (!resolved || hitIds.has(resolved.tile.id)) continue;
+      const mr = resolved.row, mc = resolved.col, mt = resolved.tile;
+      hitIds.add(mt.id);
       const dmg = Math.max(1, Math.round(mt.maxHp * 0.5)); mt.hp -= dmg;
       spawnFloatText(mr, mc, `爆破 -${dmg}`, "crit"); flashEnemyTile(mt);
       if (mt.hp <= 0) handleEnemyKilled(mr, mc, mt);
@@ -2053,8 +2351,9 @@ function castCycloneAt(r, c) {
     const t = grid[rr]?.[cc]; if (!t || t.type === "empty") continue;
     if (t.type === "vein") hitVeinAt(rr, cc, 1.5, true, true);
     else if (t.type === "monster") {
-      let mr = rr, mc = cc, mt = t; if (mt.isBossPart) { mr = mt.anchorRow; mc = mt.anchorCol; mt = grid[mr][mc]; }
-      if (!mt || hitMonsterIds.has(mt.id)) continue; hitMonsterIds.add(mt.id); hitEnemyAt(mr, mc, 1.5, true, true);
+      const resolved = resolveMonsterAt(rr, cc);
+      if (!resolved || hitMonsterIds.has(resolved.tile.id)) continue;
+      hitMonsterIds.add(resolved.tile.id); hitEnemyAt(resolved.row, resolved.col, 1.5, true, true);
     }
   }
   applyColumnGravity(); saveState(); return true;
@@ -2073,8 +2372,9 @@ function castIchimonjiAtRow(row) {
     const t = grid[row]?.[c]; if (!t || t.type === "empty") continue;
     if (t.type === "vein") hitVeinAt(row, c, 2.0, true, true);
     else if (t.type === "monster") {
-      let mr = row, mc = c, mt = t; if (mt.isBossPart) { mr = mt.anchorRow; mc = mt.anchorCol; mt = grid[mr][mc]; }
-      if (!mt || hitMonsterIds.has(mt.id)) continue; hitMonsterIds.add(mt.id); hitEnemyAt(mr, mc, 2.0, true, true, "ichi");
+      const resolved = resolveMonsterAt(row, c);
+      if (!resolved || hitMonsterIds.has(resolved.tile.id)) continue;
+      hitMonsterIds.add(resolved.tile.id); hitEnemyAt(resolved.row, resolved.col, 2.0, true, true, "ichi");
     }
   }
   applyColumnGravity(); saveState(); return true;
@@ -2128,9 +2428,11 @@ function castParry() {
 
 function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", isSkill = false, skipVisual = false) {
   const parried = isParryActive();
+  const supportPet = getEquippedPet();
+  const shieldMult = (supportPet && supportPet.type === "support" && petTestEnabled) ? 0.80 : 1.0;
   const finalDmg = parried
-    ? Math.max(1, Math.round(Math.max(1, rawDmg) * (1 - PARRY_REDUCTION)))
-    : Math.max(1, Math.round(rawDmg));
+    ? Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * (1 - PARRY_REDUCTION)))
+    : Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult));
   state.hp = Math.max(0, state.hp - finalDmg);
   if (parried) {
     const reflectDmg = Math.max(1, Math.round(Math.max(1, rawDmg) * 0.50));
@@ -2141,7 +2443,13 @@ function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", is
       flashEnemyTile(m);
       spawnFloatText(r + (m.isBossAnchor ? 0.5 : 0), c + (m.isBossAnchor ? 0.5 : 0), `反彈 -${reflectDmg}`, "crit", 0, -48);
       if (m.hp <= 0) {
-        setTimeout(() => { if (inGame && !isDead && grid[r]?.[c]?.id === m.id) { handleEnemyKilled(r, c, m); applyColumnGravity(); } }, 60);
+        setTimeout(() => {
+          if (!inGame || isDead) return;
+          for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) {
+            const cell = grid[rr]?.[cc];
+            if (cell && cell.id === m.id && !cell.isBossPart) { handleEnemyKilled(rr, cc, m); applyColumnGravity(); return; }
+          }
+        }, 60);
       }
     }
     if (!skipVisual) triggerMonsterAttackVisual(r, c, m, finalDmg, `格擋·${label}`);
@@ -2360,10 +2668,474 @@ function triggerDotTickFx(kind, dmg) {
   AudioEngine.playHurt();
 }
 
+
+/* =====================================================================
+ *  TEST COMPANION PET (patrols empty cells, picks up ORE loot only)
+ *  - Whitelist is strict: lootKind === "ore" is the only pickup.
+ *    Equipment / potions / scrolls / relics / herbs / keys / recipes
+ *    are never touched and never stepped on.
+ *  - Movement is BFS over empty cells (+ the target ore cell), so veins,
+ *    monsters (incl. 2x2 / 3x3 boss footprints), chests and portals are
+ *    always avoided. Gravity / leap / charge / merge locks make it wait.
+ *  - Pickup reuses collectLootTile + canAddToBag("ore", id): same-stack
+ *    counts as one slot, full mineral tab leaves the ore on the ground.
+ *  - Toggle persists in its own localStorage key; the game save format
+ *    is untouched. Default: enabled for testing.
+ * ===================================================================== */
+const PET_TEST_STORAGE_KEY = "abyss-rising-pet-test";
+let petTestEnabled = (() => {
+  try { return localStorage.getItem(PET_TEST_STORAGE_KEY) !== "0"; } catch (e) { return true; }
+})();
+const petState = {
+  r: -1, c: -1, path: [], face: 1, nextStepAt: 0, waitUntil: 0, fullToastAt: 0,
+  mode: "patrol",            // "patrol" | "collect" | "cast"
+  castKind: null, castUntil: 0,
+  nextHealAt: 0, nextCleanseAt: 0, nextAttackAt: 0, buffBarKey: "",
+};
+const PET_STEP_MS = 380;
+
+function syncPetToggleBtn() {
+  const btn = document.getElementById("pet-test-toggle");
+  if (!btn) return;
+  btn.textContent = petTestEnabled ? "🐾 夥伴寵物（測試）：開" : "🐾 夥伴寵物（測試）：關";
+  btn.classList.toggle("is-off", !petTestEnabled);
+}
+function togglePetTest() {
+  petTestEnabled = !petTestEnabled;
+  try { localStorage.setItem(PET_TEST_STORAGE_KEY, petTestEnabled ? "1" : "0"); } catch (e) {}
+  syncPetToggleBtn();
+  if (!petTestEnabled) hidePetCompanion();
+  else { petState.path = []; petState.nextStepAt = 0; petState.waitUntil = 0; }
+  updatePetBuffBar(true);
+  showToast(petTestEnabled ? "🐾 夥伴寵物已啟用" : "🐾 夥伴寵物已關閉（效果暫停）");
+}
+function petTileAt(r, c) { return grid[r]?.[c] || null; }
+function petIsOreLoot(t) { return !!t && t.type === "loot" && t.lootKind === "ore"; }
+function petPassable(r, c) {
+  const t = petTileAt(r, c);
+  return !!t && (t.type === "empty" || petIsOreLoot(t));
+}
+function petBfs(sr, sc, isGoal) {
+  // Returns { path, reachable } where path excludes the start cell.
+  const key = (r, c) => r * COLS + c;
+  const prev = new Map(), seen = new Set([key(sr, sc)]), queue = [{ r: sr, c: sc }];
+  const reachable = [];
+  while (queue.length) {
+    const cur = queue.shift();
+    if (!(cur.r === sr && cur.c === sc)) reachable.push(cur);
+    if (isGoal && isGoal(cur.r, cur.c) && !(cur.r === sr && cur.c === sc)) {
+      const path = [];
+      let node = cur;
+      while (node && !(node.r === sr && node.c === sc)) { path.unshift(node); node = prev.get(key(node.r, node.c)); }
+      return { path, reachable };
+    }
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let i = dirs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [dirs[i], dirs[j]] = [dirs[j], dirs[i]]; }
+    for (const [dr, dc] of dirs) {
+      const nr = cur.r + dr, nc = cur.c + dc;
+      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+      if (seen.has(key(nr, nc)) || !petPassable(nr, nc)) continue;
+      seen.add(key(nr, nc)); prev.set(key(nr, nc), cur); queue.push({ r: nr, c: nc });
+    }
+  }
+  return { path: null, reachable };
+}
+function petFindSpawnCell() {
+  const empties = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++)
+    if (petTileAt(r, c)?.type === "empty") empties.push({ r, c });
+  if (!empties.length) return null;
+  empties.sort((a, b) => b.r - a.r);
+  const bottom = empties.filter(e => e.r === empties[0].r);
+  return bottom[Math.floor(Math.random() * bottom.length)];
+}
+function ensurePetPosition() {
+  const cur = petTileAt(petState.r, petState.c);
+  if (cur && (cur.type === "empty" || petIsOreLoot(cur))) return true;
+  // Cell was filled (gravity drop, boss landing, floor change): relocate
+  // to the nearest empty cell instead of getting stuck inside a tile.
+  let best = null, bestDist = Infinity;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (petTileAt(r, c)?.type !== "empty") continue;
+    const d = Math.abs(r - petState.r) + Math.abs(c - petState.c);
+    if (d < bestDist) { bestDist = d; best = { r, c }; }
+  }
+  if (!best) best = petFindSpawnCell();
+  if (!best) return false;
+  petState.r = best.r; petState.c = best.c; petState.path = [];
+  renderPetCompanion(true);
+  return true;
+}
+function hidePetCompanion() {
+  const el = document.getElementById("pet-companion");
+  if (el) el.classList.add("is-hidden");
+}
+function renderPetCompanion(snap = false) {
+  const layer = document.getElementById("pet-layer");
+  if (!layer) return;
+  let el = document.getElementById("pet-companion");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "pet-companion";
+    el.className = "pet-companion";
+    layer.appendChild(el);
+  }
+  const pet = getEquippedPet();
+  if (!pet || !petTestEnabled || !inGame || petState.r < 0) { el.classList.add("is-hidden"); return; }
+  const petKey = pet.type + "_" + pet.rarity;
+  if (el.dataset.petKey !== petKey) {
+    el.dataset.petKey = petKey;
+    el.dataset.rarity = pet.rarity;
+    el.innerHTML = `<span class="pet-tag">${PET_TYPES[pet.type].name}</span><span class="pet-flip"><span class="pet-body">${PET_TYPES[pet.type].icon}</span></span>`;
+  }
+  el.classList.remove("is-hidden");
+  el.classList.toggle("is-casting", petState.mode === "cast");
+  el.classList.toggle("no-transition", !!snap);
+  const rc = getCellRect(petState.r, petState.c);
+  el.style.width = cellSize + "px";
+  el.style.height = cellSize + "px";
+  el.style.transform = `translate(${rc.x}px, ${rc.y}px)`;
+  const flip = el.querySelector ? el.querySelector(".pet-flip") : null;
+  if (flip) flip.style.transform = `scaleX(${petState.face})`;
+  if (snap && typeof requestAnimationFrame === "function")
+    requestAnimationFrame(() => el.classList.remove("no-transition"));
+}
+function petTryPickupOre(now) {
+  const t = petTileAt(petState.r, petState.c);
+  if (!petIsOreLoot(t)) return false;
+  if (!canAddToBag("ore", t.oreId)) {
+    // Mineral tab full: leave the ore untouched, hint at most every 4s,
+    // then patrol away and retry later.
+    if (now - petState.fullToastAt > 4000) {
+      petState.fullToastAt = now;
+      showBagFullCenterToast("礦物欄已滿");
+    }
+    petState.path = [];
+    petState.waitUntil = now + 3000;
+    return true;
+  }
+  if (collectLootTile(t, petState.r, petState.c)) {
+    grid[petState.r][petState.c] = createEmptyTile();
+    petState.waitUntil = now + 260;
+    applyColumnGravity();
+    renderMineGrid(true);
+  }
+  return true;
+}
+
+
+let bagFullToastTimers = [];
+let bagFullToastLastAt = 0;
+function showBagFullCenterToast(label = "背包已滿") {
+  const now = performance.now();
+  let el = document.getElementById("bag-full-center-toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "bag-full-center-toast";
+    document.body.appendChild(el);
+  }
+  // Single instance: rapid repeats just reset the hold timer (anti-spam).
+  bagFullToastTimers.forEach(clearTimeout);
+  bagFullToastTimers = [];
+  el.textContent = `📦 ${label}（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}）`;
+  el.classList.remove("is-fading");
+  void el.offsetWidth;
+  el.classList.add("is-visible");
+  bagFullToastLastAt = now;
+  bagFullToastTimers.push(setTimeout(() => {
+    el.classList.add("is-fading");
+    el.classList.remove("is-visible");
+  }, 1050));
+}
+function updatePetBuffBar(force = false) {
+  const bar = document.getElementById("pet-buff-bar");
+  if (!bar) return;
+  const pet = getEquippedPet();
+  const key = pet && petTestEnabled ? pet.type + "_" + pet.rarity : "";
+  if (!force && key === petState.buffBarKey) return;
+  petState.buffBarKey = key;
+  if (!pet || !petTestEnabled) { bar.innerHTML = ""; bar.classList.add("is-empty"); return; }
+  bar.classList.remove("is-empty");
+  const def = PET_TYPES[pet.type], rar = RARITIES[pet.rarity];
+  const fx = pet.type === "buff" ? "⚔️ 傷害 +20%"
+    : pet.type === "support" ? "🛡️ 護盾減傷 20%・淨化"
+    : "💚 每秒回復 5%";
+  bar.innerHTML = `<span class="pet-buff-pill" data-rarity="${pet.rarity}"><span class="pet-buff-icon">${def.icon}</span><b style="color:${rar.color};">${pet.name}</b><span>${fx}</span><span class="pet-buff-dmg">寵傷 ${(petDamagePct(pet) * 100).toFixed(1)}%</span></span>`;
+}
+function petDropChance(linkCount) {
+  // Stage 1: link-size drop chance. 4->0.4%, 5->1.0%, 6->2.5%, then a
+  // smooth exponential climb to 40% at 40 links.
+  let baseChance;
+  if (linkCount < 4) baseChance = 0;
+  else if (linkCount === 4) baseChance = 0.004;
+  else if (linkCount === 5) baseChance = 0.010;
+  else if (linkCount >= 40) baseChance = 0.40;
+  else baseChance = 0.025 * Math.pow(0.40 / 0.025, (linkCount - 6) / 34);
+  return Math.min(1, baseChance * 2) * 0.5;
+}
+const PET_RARITY_BY_DEPTH = [
+  // [minDepth, common, uncommon, rare, legendary, ancient]  (percent)
+  [700, 12, 18, 22, 24, 24],
+  [500, 18, 22, 24, 21, 15],
+  [300, 26, 25, 24, 16, 9],
+  [200, 38, 28, 22, 9, 3],
+  [100, 50, 30, 20, 0, 0],
+  [0,   63, 27, 10, 0, 0],
+];
+function rollPetRarityByDepth(depth) {
+  // Stage 2: rarity by depth. depth < 200 hard-locks legendary/ancient out.
+  const d = Math.max(0, Number(depth) || 0);
+  const row = PET_RARITY_BY_DEPTH.find(r => d >= r[0]);
+  const rarities = ["common", "uncommon", "rare", "legendary", "ancient"];
+  let roll = Math.random() * 100;
+  for (let i = 0; i < rarities.length; i++) {
+    roll -= row[i + 1];
+    if (roll < 0) return rarities[i];
+  }
+  return "common";
+}
+function currentPetDropDepth() {
+  const floorDepth = FLOOR_THEMES[Math.max(0, Math.min(FLOOR_THEMES.length - 1, currentFloorIdx))]?.startDepth || 0;
+  return Math.max(currentDepth || 0, floorDepth);
+}
+
+function spawnPetDropFx(r, c, pet) {
+  const fx = document.getElementById("fx-layer");
+  if (!fx) return;
+  const rc = getCellRect(r, c);
+  const def = PET_TYPES[pet.type], rar = RARITIES[pet.rarity];
+  const el = document.createElement("div");
+  el.className = "pet-drop-fx";
+  el.dataset.rarity = pet.rarity;
+  el.style.cssText = `left:${rc.x + rc.w / 2}px;top:${rc.y + rc.h / 2}px;width:${rc.w}px;height:${rc.h}px;`;
+  let particles = "";
+  for (let i = 0; i < 12; i++) {
+    const ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.35;
+    const dist = 34 + Math.random() * 30;
+    particles += `<span class="pet-drop-particle" style="--dx:${Math.cos(ang) * dist}px;--dy:${Math.sin(ang) * dist - 14}px;animation-delay:${Math.random() * 90}ms"></span>`;
+  }
+  el.innerHTML = `<span class="pet-drop-beam"></span><span class="pet-drop-ring"></span><span class="pet-drop-ring is-late"></span>${particles}<span class="pet-drop-pop">${def.icon}</span><span class="pet-drop-label">獲得寵物！${rar.name}</span>`;
+  fx.appendChild(el);
+  setTimeout(() => el.remove(), 1250);
+}
+function grantPetToBag(pet, r, c, sourceLabel) {
+  // Dropped pets go to the pet bag and do NOT take effect until equipped.
+  // A full pet bag (25 stacks) never swallows the drop silently.
+  const def = PET_TYPES[pet.type], rar = RARITIES[pet.rarity];
+  if (!addPetToBag(pet)) {
+    showBagFullCenterToast("道具欄已滿");
+    setTicker(`📦 道具欄已滿，${rar.name}・${def.name}寵物「${pet.name}」未能收下，請先整理道具欄`);
+    return null;
+  }
+  state.unreadBag = (state.unreadBag || 0) + 1;
+  saveState();
+  if (r !== undefined && c !== undefined) {
+    spawnPetDropFx(r, c, pet);
+    spawnBurst(r, c, "stairs", 1.5);
+    spawnFloatText(r, c, `${def.icon} ${rar.name}寵物！`, "crit", 0, -16);
+  }
+  setTicker(`🐾 ${sourceLabel}獲得${rar.name}・${def.name}寵物「${pet.name}」，已放入道具欄（至人物欄寵物槽裝備後生效）`);
+  showToast(`${def.icon} 獲得${rar.name}寵物「${pet.name}」，已放入道具欄`);
+  return pet;
+}
+function rollPetDropPet(linkCount) {
+  // Two independent stages: (1) link-size chance, (2) depth rarity + type.
+  // Returns the pet to place as a field object, or null.
+  if (Math.random() >= petDropChance(linkCount)) return null;
+  const types = Object.keys(PET_TYPES);
+  return makePet(
+    types[Math.floor(Math.random() * types.length)],
+    rollPetRarityByDepth(currentPetDropDepth()));
+}
+function grantTestPet(returnTo = "petModal") {
+  const types = Object.keys(PET_TYPES);
+  const pet = makePet(types[Math.floor(Math.random() * types.length)], rollPetRarityByDepth(currentPetDropDepth()));
+  grantPetToBag(pet, undefined, undefined, "測試發放：");
+  if (returnTo === "bag" && typeof openBagModal === "function") openBagModal("props");
+  else if (typeof openPetModal === "function") openPetModal();
+}
+function petHasDebuff() {
+  return playerStunMs > 0 || playerSilenceMs > 0 || playerSlowMs > 0 || playerBurnMs > 0 || playerPoisonMs > 0;
+}
+function petStartCast(kind, now) {
+  petState.mode = "cast"; petState.castKind = kind; petState.castUntil = now + 650;
+  petState.path = [];
+  renderPetCompanion();
+}
+function petFinishCast(now) {
+  const kind = petState.castKind;
+  petState.mode = "patrol"; petState.castKind = null;
+  if (kind === "heal") {
+    const stats = getHeroStats();
+    const amount = Math.max(1, Math.round(stats.maxHp * 0.05));
+    const prev = state.hp;
+    state.hp = Math.min(stats.maxHp, state.hp + amount);
+    if (state.hp > prev) {
+      spawnFloatText(petState.r, petState.c, `💚 +${Math.round(state.hp - prev)}`, "heal", 0, -14);
+      updateHUD(); updateRageAndHpAuras();
+    }
+  } else if (kind === "cleanse") {
+    clearPlayerDebuffs(); clearPlayerStun(); updateDebuffOverlays();
+    spawnFloatText(petState.r, petState.c, "🛡️ 淨化！", "bonus", 0, -14);
+    setTicker("🐢 守護小龜淨化了所有負面狀態！");
+  }
+  renderPetCompanion();
+}
+function applyPetMagicBoltHit(targetId, dmg, icon) {
+  const target = listActiveEnemies().find(e => e.tile.id === targetId);
+  if (!target) return false;
+  const m = target.tile;
+  // Impact moment: effect + sound first, then damage and floating number.
+  spawnBurst(target.row, target.col, "merge", 0.9);
+  AudioEngine.playPetBoltHit();
+  m.hp -= dmg;
+  flashEnemyTile(m);
+  spawnFloatText(target.row, target.col, `${icon} -${dmg}`, "bonus", 0, -20);
+  if (m.hp <= 0) { handleEnemyKilled(target.row, target.col, m); applyColumnGravity(); renderMineGrid(true); }
+  return true;
+}
+const petBolts = [];
+function petBoltTargetCenter(target) {
+  return {
+    r: target.row + ((target.tile.h || 1) - 1) / 2,
+    c: target.col + ((target.tile.w || 1) - 1) / 2,
+  };
+}
+function nearestPetBoltTarget(fromR, fromC, excludeId) {
+  const enemies = listActiveEnemies().filter(e => e.tile.id !== excludeId);
+  if (!enemies.length) return null;
+  enemies.sort((a, b) =>
+    (Math.abs(a.row - fromR) + Math.abs(a.col - fromC)) -
+    (Math.abs(b.row - fromR) + Math.abs(b.col - fromC)));
+  return enemies[0];
+}
+function stepPetBolt(bolt, now) {
+  // Returns false when the bolt is done (impacted or dissipated).
+  let target = listActiveEnemies().find(e => e.tile.id === bolt.targetId) || null;
+  if (!target) {
+    // Target died mid-flight: retarget nearest survivor, else dissipate.
+    target = nearestPetBoltTarget(bolt.r, bolt.c, bolt.targetId);
+    if (!target) { bolt.el.remove(); return false; }
+    bolt.targetId = target.tile.id;
+    bolt.fromR = bolt.r; bolt.fromC = bolt.c;
+    bolt.startAt = now; bolt.duration = Math.max(180, bolt.duration * 0.7);
+  }
+  const center = petBoltTargetCenter(target);
+  const t = Math.min(1, Math.max(0, (now - bolt.startAt) / bolt.duration));
+  const eased = t * t; // ease-in: slow launch, smooth acceleration
+  bolt.r = bolt.fromR + (center.r - bolt.fromR) * eased;
+  bolt.c = bolt.fromC + (center.c - bolt.fromC) * eased;
+  // Heading: bolt artwork points +x (right) by default, so no angle offset.
+  // Recomputed every frame from current pos to target, so a moving target
+  // naturally bends the trajectory and the trail stays behind the head.
+  const angle = Math.atan2(center.r - bolt.r, center.c - bolt.c);
+  bolt.angle = angle;
+  bolt.el.style.transform = `translate(${bolt.c * 100}%, ${bolt.r * 100}%) rotate(${angle}rad) scale(${0.8 + 0.45 * eased})`;
+  if (now - bolt.lastTrailAt >= 42 && bolt.layer) {
+    bolt.lastTrailAt = now;
+    const ghost = document.createElement("div");
+    ghost.className = "pet-bolt-trail";
+    ghost.style.transform = `translate(${bolt.c * 100}%, ${bolt.r * 100}%) rotate(${angle}rad)`;
+    bolt.layer.appendChild(ghost);
+    setTimeout(() => ghost.remove(), 240);
+  }
+  if (t >= 1) {
+    bolt.el.remove();
+    applyPetMagicBoltHit(bolt.targetId, bolt.dmg, bolt.icon);
+    return false;
+  }
+  return true;
+}
+function firePetMagicBolt(pet, target, dmg) {
+  const layer = document.getElementById("pet-layer");
+  const bolt = {
+    targetId: target.tile.id, dmg, icon: PET_TYPES[pet.type].icon,
+    fromR: petState.r, fromC: petState.c, r: petState.r, c: petState.c,
+    startAt: performance.now(),
+    duration: 460,
+    lastTrailAt: 0, layer, el: null,
+  };
+  const el = document.createElement("div");
+  el.className = "pet-magic-bolt";
+  el.dataset.rarity = pet.rarity;
+  el.innerHTML = `<span class="pet-bolt-core"></span>`;
+  const startCenter = petBoltTargetCenter(target);
+  bolt.angle = Math.atan2(startCenter.r - bolt.r, startCenter.c - bolt.c);
+  el.style.transform = `translate(${bolt.c * 100}%, ${bolt.r * 100}%) rotate(${bolt.angle}rad) scale(0.8)`;
+  bolt.el = el;
+  if (layer) layer.appendChild(el);
+  petBolts.push(bolt);
+  const tick = () => {
+    const idx = petBolts.indexOf(bolt);
+    if (idx < 0) return;
+    if (stepPetBolt(bolt, performance.now())) requestAnimationFrame(tick);
+    else petBolts.splice(idx, 1);
+  };
+  requestAnimationFrame(tick);
+  return bolt;
+}
+function petAttack(now, pet) {
+  if (now < petState.nextAttackAt) return;
+  const enemies = listActiveEnemies();
+  if (!enemies.length) return; // no target: no queue builds up
+  petState.nextAttackAt = now + 1000;
+  enemies.sort((a, b) =>
+    (Math.abs(a.row - petState.r) + Math.abs(a.col - petState.c)) -
+    (Math.abs(b.row - petState.r) + Math.abs(b.col - petState.c)));
+  const dmg = Math.max(1, Math.round(getHeroStats().atk * petDamagePct(pet)));
+  firePetMagicBolt(pet, enemies[0], dmg);
+}
+function updatePetCompanion(now) {
+  const pet = getEquippedPet();
+  updatePetBuffBar();
+  if (!pet || !petTestEnabled || !inGame || isDead) { hidePetCompanion(); return; }
+  if (modalOpen || pendingChestReward || pushUpLock || bossLeapLock || chargeLock || mergeLock) return;
+  if (!ensurePetPosition()) { hidePetCompanion(); petState.waitUntil = now + 800; return; }
+  renderPetCompanion();
+  if (petState.mode === "cast") {
+    if (now >= petState.castUntil) petFinishCast(now);
+    return;
+  }
+  const inCombat = listActiveEnemies().length > 0;
+  if (pet.type === "heal" && inCombat && now >= petState.nextHealAt && state.hp < getHeroStats().maxHp) {
+    petState.nextHealAt = now + 1000;
+    petStartCast("heal", now);
+    return;
+  }
+  if (pet.type === "support" && now >= petState.nextCleanseAt) {
+    petState.nextCleanseAt = now + 3000;
+    if (petHasDebuff()) { petStartCast("cleanse", now); return; }
+  }
+  petAttack(now, pet);
+  if (now < petState.waitUntil || now < petState.nextStepAt) return;
+  if (petIsOreLoot(petTileAt(petState.r, petState.c))) petState.mode = "collect";
+  if (petTryPickupOre(now)) return;
+  if (!petState.path.length) {
+    const toOre = petBfs(petState.r, petState.c, (r, c) => petIsOreLoot(petTileAt(r, c)));
+    if (toOre.path && toOre.path.length) { petState.path = toOre.path; petState.mode = "collect"; }
+    else {
+      const spots = toOre.reachable.filter(e => petTileAt(e.r, e.c)?.type === "empty");
+      if (!spots.length) { petState.waitUntil = now + 800; return; }
+      const dest = spots[Math.floor(Math.random() * spots.length)];
+      const patrol = petBfs(petState.r, petState.c, (r, c) => r === dest.r && c === dest.c);
+      if (!patrol.path || !patrol.path.length) { petState.waitUntil = now + 600; return; }
+      petState.path = patrol.path; petState.mode = "patrol";
+    }
+  }
+  const step = petState.path.shift();
+  if (!step || !petPassable(step.r, step.c)) { petState.path = []; petState.waitUntil = now + 200; return; }
+  if (step.c !== petState.c) petState.face = step.c > petState.c ? 1 : -1;
+  petState.r = step.r; petState.c = step.c;
+  petState.nextStepAt = now + PET_STEP_MS;
+  renderPetCompanion();
+}
+
 function gameTick() {
   const now = performance.now();
   const dt = Math.min(0.15, Math.max(0, (now - lastTickMs) / 1000)); lastTickMs = now;
+  recoverStuckMonsterLocks(now);
   if (!inGame || isDead || modalOpen || pendingChestReward || pushUpLock) return;
+  updatePetCompanion(now);
 
   if (playerStunMs > 0) {
     playerStunMs = Math.max(0, playerStunMs - dt * 1000);
@@ -2430,7 +3202,7 @@ function gameTick() {
       const nextIsLeap = ((m.skillCycle || 0) % 2) === 0;
       if (nextIsLeap) {
         m.leapTelegraphed = true;
-        m.leapTarget = chooseBossLeapTarget(e.row, e.col, m.id);
+        m.leapTarget = chooseBossLeapTarget(e.row, e.col, m.id, m.w || 2, m.h || 2);
         AudioEngine.playBossLeapWarn();
         setTicker(`⚠️ 警告！${m.name} 蓄力準備「深淵躍擊」（落下重擊＋擊暈2秒）！`);
       } else {
@@ -2715,8 +3487,8 @@ function setupMinePointerHandlers() {
       else if (t.type === "dynamite") triggerDynamite(start.r, start.c);
       else if (t.type === "vein") { autoTarget = { kind: "vein", row: start.r, col: start.c, id: t.id }; renderMineGrid(true); }
       else if (t.type === "monster") {
-        let mr = start.r, mcCol = start.c, mt = t; if (mt.isBossPart) { mr = mt.anchorRow; mcCol = mt.anchorCol; mt = grid[mr][mcCol]; }
-        if (mt) { autoTarget = { kind: "monster", row: mr, col: mcCol, id: mt.id }; renderMineGrid(true); }
+        const resolved = resolveMonsterAt(start.r, start.c);
+        if (resolved) { autoTarget = { kind: "monster", row: resolved.row, col: resolved.col, id: resolved.tile.id }; renderMineGrid(true); }
       }
     }
   };
@@ -2868,6 +3640,19 @@ function syncVillageBtnState() {
   btn.title = inDungeon ? "副本中無法直接返回村莊，請由出口離開副本" : (isInCombat() ? "戰鬥中無法返回村莊" : "返回村莊");
 }
 
+const VILLAGE_RETURN_TIPS = [
+  "礦脈連鎖時能增加掉落稀有度",
+  "寵物只有在礦物連結時機會掉落",
+  "技能卷軸可以在商人處取得",
+  "注意！你永遠不知道礦脈裡藏著什麼",
+];
+let lastVillageTipIdx = -1;
+function rollVillageReturnTip() {
+  let idx = Math.floor(Math.random() * VILLAGE_RETURN_TIPS.length);
+  if (idx === lastVillageTipIdx) idx = (idx + 1) % VILLAGE_RETURN_TIPS.length;
+  lastVillageTipIdx = idx;
+  return VILLAGE_RETURN_TIPS[idx];
+}
 function returnToLobby() {
   if (transitionBusy) return;
   if (inDungeon) { showToast("副本中無法直接返回村莊，請使用出口離開副本！"); return; }
@@ -2876,7 +3661,7 @@ function returnToLobby() {
   inGame = false; inDungeon = false; autoTarget = null;
   mergeSessionId++; mergeLock = false; chargeLock = false;
   stopMainLoop(); stopEmberLoop(); clearLinkedGlowOverlay(); clearGroundFlames();
-  runScreenTransition("village", "推礦車返回村莊中…", "整理行囊與補給（2秒）", 2000, () => {
+  runScreenTransition("village", "返回村莊中", rollVillageReturnTip(), 2000, () => {
     const st = getHeroStats();
     const healed = Math.max(0, Math.round(st.maxHp - (state.hp || 0)));
     state.maxHp = st.maxHp;
@@ -2904,6 +3689,7 @@ function renderLobby() {
     <span class="lobby-stat-pill" style="color:#fde047;">💰 ${state.gold}</span>`;
   const b = document.getElementById("lobby-bag-badge");
   if (state.unreadBag > 0) { b.textContent = state.unreadBag; b.classList.remove("hidden"); } else b.classList.add("hidden");
+  syncPetToggleBtn();
   const fd = document.getElementById("lobby-forge-dot");
   if (fd) fd.classList.toggle("hidden", !hasRepairableRelic());
   document.getElementById("floor-list").innerHTML = FLOOR_THEMES.map((th, i) => {

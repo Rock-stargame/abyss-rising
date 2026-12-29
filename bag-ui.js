@@ -364,12 +364,18 @@ function getEquipSalvageYield(eq) {
 }
 
 function salvageEquip(uid, returnTab = "all") {
-  const idx = state.bagEquip.findIndex(x => x.uid === uid);
+  if (Object.values(state.equipped || {}).some(x => x && x.uid === uid)) {
+    showToast("已穿戴中的裝備無法分解，請先卸下"); return;
+  }
+  let list = state.bagEquip;
+  let idx = list.findIndex(x => x.uid === uid);
+  if (idx < 0) { list = state.warehouseEquip || []; idx = list.findIndex(x => x.uid === uid); }
   if (idx < 0) return;
-  const eq = state.bagEquip[idx];
+  const eq = list[idx];
   const { ingotId, qty } = getEquipSalvageYield(eq);
   const igName = (INGOTS[ingotId] && INGOTS[ingotId].name) || ingotId;
-  state.bagEquip.splice(idx, 1);
+  list.splice(idx, 1);
+  salvageConfirmUid = null;
   state.ingots[ingotId] = (state.ingots[ingotId] || 0) + qty;
   selectedBagKey = null;
   AudioEngine.playAnvil(1);
@@ -704,14 +710,17 @@ function getMaxSmeltCount(id) {
 
 /* ---- Slot-Based Forge State (No Recipes) ---- */
 const FORGE_SLOTS = [
-  { id: "weapon", name: "武器", icon: "⚔️" },
-  { id: "helmet", name: "頭盔", icon: "🪖" },
-  { id: "armor",  name: "護甲", icon: "🦺" },
-  { id: "gloves", name: "手套", icon: "🧤" },
-  { id: "pants",  name: "護腿", icon: "👖" },
-  { id: "boots",  name: "鞋子", icon: "🥾" },
-  { id: "ring",   name: "戒指", icon: "💍" },
+  { id: "weapon", name: "武器", icon: "⚔️", img: "https://i.ibb.co/whxSKY61/image.png" },
+  { id: "helmet", name: "頭盔", icon: "🪖", img: "https://i.ibb.co/9myXcjSB/image.png" },
+  { id: "armor",  name: "護甲", icon: "🦺", img: "https://i.ibb.co/CprfX8hZ/image.png" },
+  { id: "gloves", name: "手套", icon: "🧤", img: "https://i.ibb.co/3m0tvTjt/image.png" },
+  { id: "pants",  name: "護腿", icon: "👖", img: "https://i.ibb.co/rGqMXK17/image.png" },
+  { id: "boots",  name: "鞋子", icon: "🥾", img: "https://i.ibb.co/gb7vHBwT/image.png" },
+  { id: "ring",   name: "戒指", icon: "💍", img: "https://i.ibb.co/Y7cWTy3p/image.png" },
 ];
+function forgeSlotIconHtml(slot) {
+  return slot.img ? `<img class="forge-slot-icon" src="${slot.img}" alt="${slot.name}" draggable="false" onerror="this.outerHTML='${slot.icon}'" />` : slot.icon;
+}
 const FORGE_MIN_MATS = 2;
 const FORGE_MAX_MATS = 12;
 const INGOT_RARITY_META = {
@@ -783,9 +792,29 @@ function startSlotForge() {
 }
 let slotForgeClickState = null;
 
+let forgeProgressRaf = null;
+function stopForgeAutoFx() {
+  if (forgeProgressRaf) cancelAnimationFrame(forgeProgressRaf);
+  forgeProgressRaf = null;
+}
+function startForgeAutoFx(barId, hitFn, needed = 5, durationMs = 2200) {
+  stopForgeAutoFx();
+  const t0 = performance.now();
+  const step = (now) => {
+    const bar = document.getElementById(barId);
+    const pct = Math.min(100, ((now - t0) / durationMs) * 100);
+    if (bar) bar.style.width = pct.toFixed(2) + "%";
+    if (pct < 100) forgeProgressRaf = requestAnimationFrame(step);
+    else forgeProgressRaf = null;
+  };
+  forgeProgressRaf = requestAnimationFrame(step);
+  for (let i = 0; i < needed; i++) {
+    forgeTimers.push(setTimeout(hitFn, 260 + i * ((durationMs - 520) / Math.max(1, needed - 1))));
+  }
+}
 function runSlotForgeAnimation(success, eq, meta, qty, rate) {
   forgeAnimating = true;
-  forgeTimers.forEach(clearTimeout); forgeTimers = [];
+  forgeTimers.forEach(clearTimeout); forgeTimers = []; if (typeof stopForgeAutoFx === 'function') stopForgeAutoFx();
   const ov = document.getElementById("forge-anim-overlay");
   if (!ov) { forgeAnimating = false; return; }
   slotForgeClickState = {
@@ -799,52 +828,17 @@ function runSlotForgeAnimation(success, eq, meta, qty, rate) {
     rate
   };
   ov.classList.remove("hidden");
-  ov.innerHTML = `<div class="forge-stage" id="forge-stage" onclick="onSlotForgeHammerClick()" style="cursor:pointer;user-select:none;">
-    <div style="font-size:15px;font-weight:900;color:#fde68a;letter-spacing:1.5px;">點擊敲打鐵砧（成功率 ${Math.round(rate*100)}%）</div>
-    <div style="position:relative;width:210px;height:142px;display:flex;align-items:flex-end;justify-content:center;margin:4px 0;">
-      <svg class="forge-hammer-svg" id="forge-hammer" width="128" height="112" viewBox="0 0 128 112" style="position:absolute;top:-6px;right:12px;z-index:3;transform-origin:88% 88%;">
-          <defs>
-            <linearGradient id="bhSteel" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#e2e8f0"/>
-              <stop offset="0.35" stop-color="#94a3b8"/>
-              <stop offset="0.78" stop-color="#475569"/>
-              <stop offset="1" stop-color="#1e293b"/>
-            </linearGradient>
-            <linearGradient id="bhWood" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#78350f"/>
-              <stop offset="0.45" stop-color="#b45309"/>
-              <stop offset="1" stop-color="#451a03"/>
-            </linearGradient>
-            <linearGradient id="bhCollar" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#f59e0b"/>
-              <stop offset="0.5" stop-color="#fef08a"/>
-              <stop offset="1" stop-color="#92400e"/>
-            </linearGradient>
-          </defs>
-          <g transform="rotate(-30 108 96)">
-            <rect x="100" y="24" width="12" height="74" rx="4" fill="url(#bhWood)" stroke="#2d1709" stroke-width="2.4"/>
-            <line x1="104" y1="36" x2="104" y2="88" stroke="#451a03" stroke-width="1" opacity="0.55"/>
-            <line x1="108" y1="42" x2="108" y2="84" stroke="#fde68a" stroke-width="0.9" opacity="0.28"/>
-            <rect x="98" y="88" width="16" height="8" rx="3" fill="#334155" stroke="#0f172a" stroke-width="1.8"/>
-            <rect x="97" y="42" width="18" height="6" rx="1.5" fill="url(#bhCollar)" stroke="#451a03" stroke-width="1.4"/>
-            <path d="M68 18 L142 18 L146 25 L146 39 L142 46 L68 46 L64 39 L64 25 Z" fill="url(#bhSteel)" stroke="#0f172a" stroke-width="2.8" stroke-linejoin="round"/>
-            <path d="M72 22 L138 22 L140 27 L70 27 Z" fill="#f1f5f9" opacity="0.52"/>
-            <rect x="64" y="23" width="6" height="18" rx="1.5" fill="#cbd5e1" stroke="#334155" stroke-width="1.2"/>
-            <rect x="140" y="23" width="6" height="18" rx="1.5" fill="#94a3b8" stroke="#334155" stroke-width="1.2"/>
-            <rect x="99" y="20" width="14" height="24" rx="2" fill="url(#bhCollar)" stroke="#451a03" stroke-width="1.5" opacity="0.92"/>
-          </g>
-        </svg>
+  ov.innerHTML = `<div class="forge-stage" id="forge-stage" style="user-select:none;">
+    <div style="position:relative;width:min(92vw,400px);height:264px;display:flex;align-items:flex-end;justify-content:center;margin:4px 0;">
+      <img class="forge-hammer-img" id="forge-hammer" src="https://i.ibb.co/tMzgpRVt/image.png" alt="鍛造錘" draggable="false" onerror="this.outerHTML='🔨'" />
       <div style="position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:2;filter:drop-shadow(0 0 10px #fb923c);">${renderIngotSVG(forgeIngotId, 48)}</div>
-      <svg width="160" height="68" viewBox="0 0 160 72" style="z-index:1;">
-        <path d="M10 22 H150 L132 36 H108 L116 64 H44 L52 36 H28 Z" fill="#475569" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
-        <path d="M18 24 H142 L134 30 H26 Z" fill="#94a3b8" opacity="0.5"/>
-      </svg>
+      <img class="forge-anvil-img" src="https://i.ibb.co/gBGwc35/image.png" alt="鍛造鐵砧" draggable="false" onerror="this.style.display='none'" />
     </div>
-    <div style="width:100%;height:10px;border-radius:999px;background:rgba(0,0,0,0.65);border:1px solid #f59e0b;overflow:hidden;">
-      <div id="forge-hit-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#fef08a);transition:width 0.14s ease;"></div>
+    <div class="forge-progress-track">
+      <div id="forge-hit-bar" class="forge-progress-fill"></div>
     </div>
-    <div id="forge-strike-txt" style="font-size:13.5px;font-weight:900;color:#fed7aa;">0 / 5 下（點擊畫面敲打）</div>
   </div>`;
+  startForgeAutoFx("forge-hit-bar", () => onSlotForgeHammerClick(), slotForgeClickState.needed);
 }
 
 function onSlotForgeHammerClick() {
@@ -858,8 +852,7 @@ function onSlotForgeHammerClick() {
   const tx = document.getElementById("forge-strike-txt");
   const bar = document.getElementById("forge-hit-bar");
   if (tx) tx.textContent = `${h} / ${stObj.needed} 下`;
-  if (bar) bar.style.width = `${Math.min(100, (h / stObj.needed) * 100)}%`;
-  if (hm) { hm.classList.add("strike"); setTimeout(() => hm.classList.remove("strike"), 120); }
+  if (hm) { hm.classList.remove("strike"); void hm.offsetWidth; hm.classList.add("strike"); setTimeout(() => hm.classList.remove("strike"), 340); }
   if (st) {
     st.classList.remove("shake"); void st.offsetWidth; st.classList.add("shake");
     for (let i = 0; i < 14; i++) {
@@ -912,20 +905,31 @@ function onSlotForgeHammerClick() {
   }
 }
 function closeForgeAnimOverlay() {
-  forgeTimers.forEach(clearTimeout); forgeTimers = [];
+  forgeTimers.forEach(clearTimeout); forgeTimers = []; if (typeof stopForgeAutoFx === 'function') stopForgeAutoFx();
   forgeAnimating = false;
   const ov = document.getElementById("forge-anim-overlay");
   if (ov) { ov.classList.add("hidden"); ov.innerHTML = ""; }
 }
 
+function forgeTabIcon(kind) {
+  const paths = {
+    ores: '<path d="M12 3 L20 9 L12 21 L4 9 Z"/><path d="M4 9 H20 M12 3 L8.5 9 L12 21 L15.5 9"/>',
+    smelt: '<path d="M12 3 C12 8 6 10 6 15 a6 6 0 0 0 12 0 C18 10 12 8 12 3 Z"/>',
+    craft: '<path d="M14 4 L20 10 L11 19 L5 19 L5 13 Z"/><path d="M12.5 6.5 L17.5 11.5"/>',
+    repair: '<path d="M14.5 6.5 a4 4 0 1 0 3 5.6 L21 15.6 a2.1 2.1 0 0 1-3 3 L14.5 15 a4 4 0 0 1-5.6-3 L12 9 Z" transform="scale(0.92) translate(1 1)"/>',
+    salvage: '<path d="M4 7 H20 M9 7 V4 H15 V7 M6 7 L7 20 H17 L18 7 M10 11 V16 M14 11 V16"/>',
+  };
+  return `<svg class="forge-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind] || ""}</svg>`;
+}
+let salvageConfirmUid = null;
 function openForgeModal(tab = "ores") {
   const repReady = hasRepairableRelic();
   const tabsHtml = `<div class="modal-tabs">
-    <button class="modal-tab ${tab==="ores"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('ores')">礦物</button>
-    <button class="modal-tab ${tab==="smelt"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('smelt')">熔煉</button>
-    <button class="modal-tab ${tab==="craft"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('craft')">打造</button>
-    <button class="modal-tab ${tab==="repair"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('repair')">修復(${state.relics.length})${repReady?`<span class="pick-dot" style="top:3px;right:4px;width:8px;height:8px;"></span>`:""}</button>
-    <button class="modal-tab ${tab==="salvage"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('salvage')">分解(${state.bagEquip.length})</button>
+    <button class="modal-tab ${tab==="ores"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('ores')">${forgeTabIcon('ores')}礦物</button>
+    <button class="modal-tab ${tab==="smelt"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('smelt')">${forgeTabIcon('smelt')}熔煉</button>
+    <button class="modal-tab ${tab==="craft"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('craft')">${forgeTabIcon('craft')}打造</button>
+    <button class="modal-tab ${tab==="salvage"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('salvage')">拆解(${state.bagEquip.length})</button>
+    <button class="modal-tab ${tab==="repair"?"active":""}" onclick="selectedForgeKey=null;openForgeModal('repair')">${forgeTabIcon('repair')}修復(${state.relics.length})${repReady?`<span class="pick-dot" style="top:3px;right:4px;width:8px;height:8px;"></span>`:""}</button>
   </div>`;
   if (tab === "ores") {
     const oH = Object.values(ORES).map(o => `<div class="inv-slot r-border-${o.rarity}"><img src="${o.img}" alt="${o.name}"/><span class="inv-qty">${state.ores[o.id]||0}</span></div>`).join("") + padEmptySlotsHtml(9, 10);
@@ -951,7 +955,7 @@ function openForgeModal(tab = "ores") {
     }
     showModal("鍛造台・遺物修復", `<div class="inv-grid">${gridHtml}</div><div class="inv-detail-panel">${detailHtml}</div>`, tabsHtml, null, "forge-themed", getForgeBgSvg()); return;
   }
-  const slotBtns = FORGE_SLOTS.map(s => `<button type="button" class="filter-chip ${forgeSlot===s.id?"active":""}" onclick="forgeSlot='${s.id}';openForgeModal('craft')">${s.icon} ${s.name}</button>`).join("");
+  const slotBtns = FORGE_SLOTS.map(s => `<button type="button" class="filter-chip ${forgeSlot===s.id?"active":""}" onclick="forgeSlot='${s.id}';openForgeModal('craft')">${forgeSlotIconHtml(s)} ${s.name}</button>`).join("");
   const ingotEntries = Object.entries(INGOT_RARITY_META);
   if (!INGOT_RARITY_META[forgeIngotId]) forgeIngotId = ingotEntries[0][0];
   const meta = INGOT_RARITY_META[forgeIngotId];
@@ -988,9 +992,9 @@ function openForgeModal(tab = "ores") {
       </div>
       <div class="inv-detail-actions"><button class="btn-primary" ${canForge?"":"disabled"} onclick="startSlotForge()">🔥 敲擊打造（${Math.round(rate*100)}%）</button></div>
     </div>`, tabsHtml, null, "forge-themed", getForgeBgSvg());
-
+    return;
   if (tab === "salvage") {
-    const list = state.bagEquip || [];
+    const list = [...(state.bagEquip || []), ...(state.warehouseEquip || [])];
     if (!selectedForgeKey || !list.some(x => "eq_" + x.uid === selectedForgeKey)) {
       selectedForgeKey = list[0] ? ("eq_" + list[0].uid) : null;
     }
@@ -1015,10 +1019,12 @@ function openForgeModal(tab = "ores") {
         </div>
       </div>
       <div class="inv-detail-actions">
-        <button class="btn-primary" onclick="salvageEquip('${selEq.uid}','salvage')">確認分解</button>
+        ${selEq.rarity === "ancient" && salvageConfirmUid !== selEq.uid
+          ? `<button class="btn-primary" onclick="salvageConfirmUid='${selEq.uid}';openForgeModal('salvage')">⚠️ 遠古裝備：點擊後再次確認拆解</button>`
+          : `<button class="btn-primary" onclick="salvageEquip('${selEq.uid}','salvage')">${selEq.rarity === "ancient" ? "⚠️ 確認拆解遠古裝備（無法復原）" : "拆解此裝備"}</button>`}
       </div>`;
     }
-    showModal("鍛造台・裝備分解", `
+    showModal("鍛造台・裝備拆解", `
       <div style="font-size:11.5px;color:#e6cfa8;line-height:1.5;">• <b>稀有度</b>越高，分解出的礦錠越稀有（普通→秘銀錠）。<br/>• <b>階級（T1～T5）</b>越高，分解出的礦錠數量越多。</div>
       <div class="inv-grid">${gridHtml}</div>
       <div class="inv-detail-panel">${detailHtml}</div>
@@ -1219,7 +1225,7 @@ function craftRecipe(recipeId) {
   const r = FORGE_RECIPES.find(x => x.id === recipeId); if (!r) return;
   if (state.gold < r.gold || Object.entries(r.mats).some(([k, v]) => getMatCount(k) < v)) return;
   state.gold -= r.gold; for (const [k, v] of Object.entries(r.mats)) consumeMat(k, v);
-  forgeAnimating = true; forgeTimers.forEach(clearTimeout); forgeTimers = [];
+  forgeAnimating = true; forgeTimers.forEach(clearTimeout); forgeTimers = []; if (typeof stopForgeAutoFx === 'function') stopForgeAutoFx();
   const ov = document.getElementById("forge-anim-overlay"); ov.classList.remove("hidden");
   ov.innerHTML = `<div class="forge-stage" id="forge-stage"><div style="font-size:15px;font-weight:900;color:#ffe7a0;" id="forge-step-lbl">準備鐵砧…</div><svg viewBox="0 0 220 150" width="220" height="150" style="overflow:visible;"><path d="M20 112 L200 112 L180 128 L145 128 L156 146 L64 146 L75 128 L40 128 Z" fill="#475569" stroke="#1e293b" stroke-width="3"/><rect id="forge-embryo" x="62" y="96" width="96" height="15" rx="6" fill="#ea580c" stroke="#fef08a" stroke-width="2"/><g class="forge-hammer-svg" id="forge-hammer"><rect x="138" y="34" width="12" height="72" rx="4" transform="rotate(38 144 70)" fill="#92400e" stroke="#451a03" stroke-width="2.5"/><rect x="96" y="18" width="52" height="24" rx="5" transform="rotate(38 122 30)" fill="#64748b" stroke="#0f172a" stroke-width="2.5"/></g></svg><div style="font-size:12px;color:#fdba74;">正在鍛造「${r.name}」</div></div>`;
   const strike = (idx, lbl, heatCol, sparkCnt) => {
@@ -1526,53 +1532,17 @@ window.addEventListener("error", function(e) {
       successRate
     };
     ov.classList.remove("hidden");
-    ov.innerHTML = `<div class="forge-stage" id="forge-stage-box" onclick="onForge4CircleHammerClick()" style="cursor:pointer;user-select:none;">
-      <div style="font-size:15px;font-weight:900;color:#fde68a;letter-spacing:1px;">🔨 點擊敲打鐵砧（成功率 ${successRate}%）</div>
-      <div style="font-size:11.5px;color:#e6cfa8;">投入 ${total} 顆礦錠・部位：${slotLabel}</div>
-      <div style="position:relative;width:210px;height:142px;display:flex;align-items:flex-end;justify-content:center;margin:2px 0;">
-        <svg class="forge-hammer-svg" id="forge-hammer-4c" width="128" height="112" viewBox="0 0 128 112" style="position:absolute;top:-6px;right:12px;z-index:3;transform-origin:88% 88%;">
-          <defs>
-            <linearGradient id="bhSteel" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#e2e8f0"/>
-              <stop offset="0.35" stop-color="#94a3b8"/>
-              <stop offset="0.78" stop-color="#475569"/>
-              <stop offset="1" stop-color="#1e293b"/>
-            </linearGradient>
-            <linearGradient id="bhWood" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#78350f"/>
-              <stop offset="0.45" stop-color="#b45309"/>
-              <stop offset="1" stop-color="#451a03"/>
-            </linearGradient>
-            <linearGradient id="bhCollar" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#f59e0b"/>
-              <stop offset="0.5" stop-color="#fef08a"/>
-              <stop offset="1" stop-color="#92400e"/>
-            </linearGradient>
-          </defs>
-          <g transform="rotate(-30 108 96)">
-            <rect x="100" y="24" width="12" height="74" rx="4" fill="url(#bhWood)" stroke="#2d1709" stroke-width="2.4"/>
-            <line x1="104" y1="36" x2="104" y2="88" stroke="#451a03" stroke-width="1" opacity="0.55"/>
-            <line x1="108" y1="42" x2="108" y2="84" stroke="#fde68a" stroke-width="0.9" opacity="0.28"/>
-            <rect x="98" y="88" width="16" height="8" rx="3" fill="#334155" stroke="#0f172a" stroke-width="1.8"/>
-            <rect x="97" y="42" width="18" height="6" rx="1.5" fill="url(#bhCollar)" stroke="#451a03" stroke-width="1.4"/>
-            <path d="M68 18 L142 18 L146 25 L146 39 L142 46 L68 46 L64 39 L64 25 Z" fill="url(#bhSteel)" stroke="#0f172a" stroke-width="2.8" stroke-linejoin="round"/>
-            <path d="M72 22 L138 22 L140 27 L70 27 Z" fill="#f1f5f9" opacity="0.52"/>
-            <rect x="64" y="23" width="6" height="18" rx="1.5" fill="#cbd5e1" stroke="#334155" stroke-width="1.2"/>
-            <rect x="140" y="23" width="6" height="18" rx="1.5" fill="#94a3b8" stroke="#334155" stroke-width="1.2"/>
-            <rect x="99" y="20" width="14" height="24" rx="2" fill="url(#bhCollar)" stroke="#451a03" stroke-width="1.5" opacity="0.92"/>
-          </g>
-        </svg>
+    ov.innerHTML = `<div class="forge-stage" id="forge-stage-box" style="user-select:none;">
+      <div style="position:relative;width:min(92vw,400px);height:264px;display:flex;align-items:flex-end;justify-content:center;margin:2px 0;">
+        <img class="forge-hammer-img" id="forge-hammer-4c" src="https://i.ibb.co/tMzgpRVt/image.png" alt="鍛造錘" draggable="false" onerror="this.outerHTML='🔨'" />
         <div style="position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:2;filter:drop-shadow(0 0 10px #fb923c);">${renderIngotSVG(firstIngotId, 48)}</div>
-        <svg width="160" height="68" viewBox="0 0 160 72" style="z-index:1;">
-          <path d="M10 22 H150 L132 36 H108 L116 64 H44 L52 36 H28 Z" fill="#475569" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
-          <path d="M18 24 H142 L134 30 H26 Z" fill="#94a3b8" opacity="0.5"/>
-        </svg>
+        <img class="forge-anvil-img" src="https://i.ibb.co/gBGwc35/image.png" alt="鍛造鐵砧" draggable="false" onerror="this.style.display='none'" />
       </div>
-      <div style="width:100%;height:10px;border-radius:999px;background:rgba(0,0,0,0.65);border:1px solid #f59e0b;overflow:hidden;">
-        <div id="forge-hit-bar-4c" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#fef08a);transition:width 0.14s ease;"></div>
+      <div class="forge-progress-track">
+        <div id="forge-hit-bar-4c" class="forge-progress-fill"></div>
       </div>
-      <div id="forge-hit-txt-4c" style="font-size:13.5px;font-weight:900;color:#fed7aa;">0 / 5 下（點擊畫面敲打）</div>
     </div>`;
+    startForgeAutoFx("forge-hit-bar-4c", () => onForge4CircleHammerClick(), forge4ClickState.needed);
   };
 
   window.onForge4CircleHammerClick = function() {
@@ -1585,9 +1555,8 @@ window.addEventListener("error", function(e) {
     const hm = document.getElementById("forge-hammer-4c");
     const bar = document.getElementById("forge-hit-bar-4c");
     const txt = document.getElementById("forge-hit-txt-4c");
-    if (bar) bar.style.width = `${Math.min(100, (h / stObj.needed) * 100)}%`;
     if (txt) txt.textContent = `${h} / ${stObj.needed} 下`;
-    if (hm) { hm.classList.add("strike"); setTimeout(() => hm.classList.remove("strike"), 120); }
+    if (hm) { hm.classList.remove("strike"); void hm.offsetWidth; hm.classList.add("strike"); setTimeout(() => hm.classList.remove("strike"), 340); }
     if (sb) {
       sb.classList.remove("shake"); void sb.offsetWidth; sb.classList.add("shake");
       for (let i = 0; i < 16; i++) {
@@ -1670,7 +1639,7 @@ window.addEventListener("error", function(e) {
     }
   };
   window.closeForgeAnimOverlay = function() {
-    forgeTimers.forEach(clearTimeout); forgeTimers = [];
+    forgeTimers.forEach(clearTimeout); forgeTimers = []; if (typeof stopForgeAutoFx === 'function') stopForgeAutoFx();
     forgeAnimating = false;
     const ov = document.getElementById("forge-anim-overlay");
     if (ov) { ov.classList.add("hidden"); ov.innerHTML = ""; }
@@ -1684,6 +1653,7 @@ window.addEventListener("error", function(e) {
       <button class="modal-tab ${tab==="ores"?"active":""}" onclick="openForgeModal('ores')">礦物</button>
       <button class="modal-tab ${tab==="smelt"?"active":""}" onclick="openForgeModal('smelt')">熔煉</button>
       <button class="modal-tab ${tab==="craft"?"active":""}" onclick="openForgeModal('craft')">打造</button>
+      <button class="modal-tab ${tab==="salvage"?"active":""}" onclick="selectedForgeKey=null;salvageConfirmUid=null;openForgeModal('salvage')">拆解</button>
       <button class="modal-tab ${tab==="repair"?"active":""}" onclick="openForgeModal('repair')">修復</button>
     </div>`;
 
@@ -1726,6 +1696,43 @@ window.addEventListener("error", function(e) {
       return;
     }
 
+    if (tab === "salvage") {
+      const equippedUids = new Set(Object.values(state.equipped || {}).filter(Boolean).map(x => x.uid));
+      const list = [...(state.bagEquip || []), ...(state.warehouseEquip || [])].filter(eq => !equippedUids.has(eq.uid));
+      if (!selectedForgeKey || !list.some(x => "eq_" + x.uid === selectedForgeKey)) {
+        selectedForgeKey = list[0] ? ("eq_" + list[0].uid) : null;
+      }
+      const selEq = list.find(x => "eq_" + x.uid === selectedForgeKey) || null;
+      const gridHtml = list.map(eq => {
+        const key = "eq_" + eq.uid;
+        return `<button type="button" class="inv-slot r-border-${eq.rarity} ${key === selectedForgeKey ? "is-selected" : ""}" data-rarity="${eq.rarity}" onclick="selectedForgeKey='${key}';salvageConfirmUid=null;openForgeModal('salvage')">${renderEquipIconHTML(eq, "inv-slot-img", 30)}<span class="inv-lv">T${getEquipTier(eq)}</span></button>`;
+      }).join("") + padEmptySlotsHtml(list.length, Math.max(10, Math.ceil(list.length / 5) * 5));
+      let detailHtml = `<div class="inv-detail-empty">沒有可拆解的未穿戴裝備。</div>`;
+      if (selEq) {
+        const { ingotId, qty } = getEquipSalvageYield(selEq);
+        const igName = (INGOTS[ingotId] && INGOTS[ingotId].name) || ingotId;
+        detailHtml = `<div class="inv-detail-top">
+          <div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div>
+          <div class="inv-detail-info">
+            <div class="inv-detail-title r-${selEq.rarity}">${selEq.name} <span style="font-size:11px;color:#fde68a;">(第${getEquipTier(selEq)}階・${RARITIES[selEq.rarity]?.name || ""})</span></div>
+            <div class="inv-detail-sub">${formatEquipStats(selEq)}</div>
+            <div class="inv-detail-sub" style="color:#86efac;font-weight:800;">拆解可獲得：${renderIngotSVG(ingotId, 18)} <b>${igName} ×${qty}</b></div>
+          </div>
+        </div>
+        <div class="inv-detail-actions">
+          ${selEq.rarity === "ancient" && salvageConfirmUid !== selEq.uid
+            ? `<button class="btn-primary" onclick="salvageConfirmUid='${selEq.uid}';openForgeModal('salvage')">⚠️ 遠古裝備：點擊後再次確認拆解</button>`
+            : `<button class="btn-primary" onclick="salvageEquip('${selEq.uid}','salvage')">${selEq.rarity === "ancient" ? "⚠️ 確認拆解遠古裝備（無法復原）" : "拆解此裝備"}</button>`}
+        </div>`;
+      }
+      showModal("鍛造台・裝備拆解", `
+        <div style="font-size:11.5px;color:#e6cfa8;line-height:1.5;">• 僅列出未穿戴裝備，拆解不受使用等級限制。<br/>• <b>稀有度</b>越高，拆解出的礦錠越稀有；<b>階級</b>越高數量越多。</div>
+        <div class="inv-grid">${gridHtml}</div>
+        <div class="inv-detail-panel">${detailHtml}</div>
+      `, tabsHtml, null, "forge-themed", getForgeBgSvg());
+      return;
+    }
+
     if (tab === "repair") {
       if (!state.relics.length) {
         showModal("鍛造台・遺物修復", `<div class="inv-detail-empty">目前沒有可修復的古代遺物。</div>`, tabsHtml, null, "forge-themed", getForgeBgSvg());
@@ -1751,7 +1758,7 @@ window.addEventListener("error", function(e) {
     }
 
     // Craft tab (4-circle slot forge, no rarity text on ingots, button color by min rarity tier)
-    const slotBar = `<div class="forge-slot-bar">${FORGE_SLOTS.map(s => `<button type="button" class="forge-slot-btn ${fSlot===s.id?"active":""}" onclick="forgeSelectSlot('${s.id}')">${s.icon} ${s.name}</button>`).join("")}</div>`;
+    const slotBar = `<div class="forge-slot-bar">${FORGE_SLOTS.map(s => `<button type="button" class="forge-slot-btn ${fSlot===s.id?"active":""}" onclick="forgeSelectSlot('${s.id}')">${forgeSlotIconHtml(s)} ${s.name}</button>`).join("")}</div>`;
     const matGrid = `<div class="forge-mat-grid">${INGOT_ORDER.map(id => {
       const m = INGOT_META[id];
       const cnt = state.ingots[id] || 0;
@@ -1941,7 +1948,7 @@ window.addEventListener("error", function(e) {
       const ingotGrid = INGOT_ORDER.map(id => {
         const m = INGOT_META[id];
         const cnt = state.ingots[id] || 0;
-        return `<div class="inv-slot" style="border-color:${m.color};"><div class="ore-labeled-tile">${renderIngotSVG(id, 34)}<span class="ore-name-tag" style="color:${m.color};">${m.name}</span></div><span class="inv-qty">${cnt}</span></div>`;
+        return `<div class="inv-slot" style="border-color:${m.color};"><div class="ore-labeled-tile">${renderIngotSVG(id, 44)}<span class="ore-name-tag" style="color:${m.color};">${m.name}</span></div><span class="inv-qty">${cnt}</span></div>`;
       }).join("");
       showModal("人物背包", `
         <div class="inv-cap-bar ${oreUsed >= BAG_MAX_SLOTS ? "is-full" : ""}"><span>⛏️ 礦物容量</span><span><b>${oreUsed} / ${BAG_MAX_SLOTS}</b> 格（同種堆疊算1格）</span></div>

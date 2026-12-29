@@ -172,8 +172,8 @@ const RARITIES = {
    rarity range with a weighted die biased toward the low end. */
 const PET_TYPES = {
   buff:    { id: "buff",    name: "強化型", icon: "🐲", img: "https://i.ibb.co/LdxdMD0Z/image.png", petName: "熊太", effect: "人物傷害 +20%" },
-  heal:    { id: "heal",    name: "回復型", icon: "🦌", img: "https://i.ibb.co/1GYyJbQr/image.png", petName: "綠靈", effect: "戰鬥時每秒回復 5% 血量（停下施法）" },
-  support: { id: "support", name: "輔助型", icon: "🐢", img: "https://i.ibb.co/HDnfBLY6/image.png", petName: "水水", effect: "減傷護盾 20%，每 3 秒淨化負面狀態（停下施法）" },
+  heal:    { id: "heal",    name: "回復型", icon: "🦌", img: "https://i.ibb.co/1GYyJbQr/image.png", petName: "綠靈", effect: "戰鬥時每秒回復 5% 血量" },
+  support: { id: "support", name: "輔助型", icon: "🐢", img: "https://i.ibb.co/HDnfBLY6/image.png", petName: "水水", effect: "減少人物所受傷害 20%" },
 };
 function petIconHtml(type, cls = "pet-icon-img") {
   const def = PET_TYPES[type] || PET_TYPES.buff;
@@ -326,9 +326,13 @@ const EQUIP_TIER_IMAGES = {
 
 const EQUIP_TIER_REQ_LV = { 1: 1, 2: 11, 3: 21, 4: 31, 5: 41 };
 const EQUIP_TIER_BASE_LV = { 1: 5, 2: 15, 3: 25, 4: 35, 5: 45 };
+const EQUIP_RARITY_REQ_OFFSET = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 5, ancient: 7 };
 function getEquipTierReqLv(eqOrTier) {
   const tier = typeof eqOrTier === "number" ? eqOrTier : (eqOrTier?.stage || getEquipTierForLevel(eqOrTier?.level || 1));
-  return EQUIP_TIER_REQ_LV[Math.max(1, Math.min(5, tier))] || 1;
+  const base = EQUIP_TIER_REQ_LV[Math.max(1, Math.min(5, tier))] || 1;
+  if (typeof eqOrTier === "number" || !eqOrTier) return base;
+  const offset = EQUIP_RARITY_REQ_OFFSET[eqOrTier.rarity] || 0;
+  return Math.max(1, Math.min(50, base + offset));
 }
 function getEquipTier(eq) {
   if (!eq) return 1;

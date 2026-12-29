@@ -35,8 +35,10 @@ function renderChestSVG(isOpen = false) {
 function renderDynamiteSVG() {
   return `<svg width="82%" height="82%" viewBox="0 0 64 64"><rect x="18" y="20" width="10" height="32" rx="4" fill="#dc2626" stroke="#450a0a" stroke-width="2.5"/><rect x="27" y="18" width="10" height="34" rx="4" fill="#ef4444" stroke="#450a0a" stroke-width="2.5"/><rect x="36" y="20" width="10" height="32" rx="4" fill="#b91c1c" stroke="#450a0a" stroke-width="2.5"/><rect x="16" y="30" width="32" height="7" rx="2" fill="#1e293b"/><path d="M32 18 Q36 8 44 10" fill="none" stroke="#d97706" stroke-width="3" stroke-linecap="round"/><circle cx="45" cy="10" r="5" fill="#fde047"/></svg>`;
 }
+const RELIC_IMG = "https://i.ibb.co/JwZJYkZQ/image.png";
 function renderRelicSVG(size = 38) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48"><polygon points="24,4 38,16 33,40 15,40 10,16" fill="#a855f7" stroke="#fef08a" stroke-width="2.5"/><polygon points="24,10 31,19 24,34 17,19" fill="#f43f5e" opacity="0.88"/><circle cx="24" cy="20" r="3" fill="#fff"/></svg>`;
+  const sz = Math.round(size * 1.5);
+  return `<img class="relic-icon-img" src="${RELIC_IMG}" alt="遠古遺物" width="${sz}" height="${sz}" style="width:${sz}px;height:${sz}px;object-fit:contain;pointer-events:none;" draggable="false" onerror="this.outerHTML='🏺'" />`;
 }
 function renderRecipeSVG(size = 36) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 48 48"><rect x="11" y="9" width="26" height="30" rx="4" fill="#fde68a" stroke="#78350f" stroke-width="2.5"/><line x1="17" y1="18" x2="31" y2="18" stroke="#92400e" stroke-width="2.5"/><line x1="17" y1="25" x2="29" y2="25" stroke="#92400e" stroke-width="2.5"/><circle cx="32" cy="32" r="4" fill="#dc2626"/></svg>`;
@@ -1176,7 +1178,7 @@ function finishBossLeapLanding(br, bc, tr, tc, m, gen) {
   else setTicker(`💥 ${m.name} 躍擊落下造成 ${dmg} 點傷害，並擊暈你 2 秒！`);
   updateHUD(); updateRageAndHpAuras();
   if (state.hp <= 0) triggerPlayerDeath();
-  else applyPlayerStun(BOSS_LEAP_STUN_MS);
+  else if (!res.parried) applyPlayerStun(BOSS_LEAP_STUN_MS);
   scheduleMergeCheck(550);
 }
 
@@ -1211,7 +1213,7 @@ function executeBossLeap(br, bc, m, stats) {
     if (res.parried) setTicker(`🛡️ 招架「${m.name}」原地深淵躍擊！減傷 70%（受 ${dmg} 傷）＋10 怒氣`);
     else setTicker(`💥 ${m.name} 原地「深淵躍擊」重創 ${dmg} 傷害並擊暈你 2 秒！`);
     updateHUD(); updateRageAndHpAuras(); renderBossOverlay();
-    if (state.hp <= 0) triggerPlayerDeath(); else applyPlayerStun(BOSS_LEAP_STUN_MS);
+    if (state.hp <= 0) triggerPlayerDeath(); else if (!res.parried) applyPlayerStun(BOSS_LEAP_STUN_MS);
     return;
   }
 
@@ -1327,9 +1329,14 @@ function buildTileInnerHTML(t) {
     else if (t.lootKind === "relic") icon = renderRelicSVG(Math.round(cellSize * 0.66));
     else if (t.lootKind === "recipe") icon = renderRecipeSVG(Math.round(cellSize * 0.62));
     else if (t.lootKind === "key") icon = renderKeySVG(Math.round(cellSize * 0.72));
-    else if (t.lootKind === "pet" && t.pet) icon = `<span class="loot-pet-icon" data-rarity="${t.pet.rarity}">${petIconHtml(t.pet.type)}</span>`;
+    else if (t.lootKind === "pet" && t.pet) {
+      const _sz = Math.round(cellSize * 0.80);
+      const _first = !animatedPetLootIds.has(t.id);
+      if (_first) { animatedPetLootIds.add(t.id); setTimeout(() => animatedPetLootIds.delete(t.id), 60000); }
+      icon = `<span class="loot-pet-circle${_first ? " is-dropping" : ""}" data-loot-id="${t.id}" data-pet-type="${t.pet.type}" data-rarity="${t.pet.rarity}" style="width:${_sz}px;height:${_sz}px;">${petMagicCircleSVG()}<span class="loot-pet-icon">${petIconHtml(t.pet.type)}</span></span>`;
+    }
     const pillar = (isAncient || isKey) ? `<div class="ancient-light-pillar ${isKey ? "key" : ""}"></div><div class="ancient-aura-ring"></div><div class="ancient-mote" style="left:24%;bottom:22%;--mx:-7px;--mdur:1.6s;--mdelay:0s;"></div><div class="ancient-mote" style="left:70%;bottom:26%;--mx:8px;--mdur:1.8s;--mdelay:0.7s;"></div>` : "";
-    return `${pillar}<div class="loot-rarity-glow ${t.rarity || "common"}"></div><div class="loot-bob">${icon}</div>${t.qty && t.qty > 1 ? `<div class="loot-qty">×${t.qty}</div>` : ""}${isKey ? `<div class="chest-badge ready" style="top:-3px;">🔑鑰匙</div>` : ""}${t.lootKind === "pet" ? `<div class="chest-badge pet-drop-badge" style="top:-3px;">🐾寵物</div>` : ""}`;
+    return `${pillar}<div class="loot-rarity-glow ${t.rarity || "common"}"></div><div class="loot-bob${t.lootKind === "pet" ? " is-static" : ""}">${icon}</div>${t.qty && t.qty > 1 ? `<div class="loot-qty">×${t.qty}</div>` : ""}${isKey ? `<div class="chest-badge ready" style="top:-3px;">🔑鑰匙</div>` : ""}${t.lootKind === "pet" ? `<div class="chest-badge pet-drop-badge" style="top:-3px;">🐾寵物</div>` : ""}`;
   }
   if (t.type === "cocoon") return `<div class="gate-cocoon" aria-hidden="true"><span class="gate-cocoon-core"></span></div><div class="chest-badge pet-drop-badge" style="top:-3px;">🕸️繭</div>`;
   if (t.type === "dynamite") return `<div class="${t.armed ? "dyn-armed" : ""}" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;">${renderDynamiteSVG()}</div>`;
@@ -2583,6 +2590,27 @@ function breakCocoonAt(r, c) {
   renderMineGrid(true);
   applyColumnGravity();
 }
+function executeMiniBossSkill(row, col, m, stats) {
+  m.miniSkillCount = (m.miniSkillCount || 0) + 1;
+  if (m.miniSkillCount % 2 === 1) {
+    // Shockwave: telegraphed ring burst, no stun on parry.
+    const res = applyIncomingDamage(m.atk * 1.35 - stats.def, 10, row, col, m, "震波衝擊", true);
+    spawnBurst(row, col, "merge-elite", 2.0);
+    setTicker(res.parried ? `🛡️ 招架「${m.name}」震波衝擊！減傷 70%（受 ${res.finalDmg} 傷）＋10 怒氣` : `💢 ${m.name}「震波衝擊」造成 ${res.finalDmg} 點傷害！`);
+  } else {
+    // Ember brand: ground flames + burn/slow, cleansable.
+    for (let dc = 0; dc < (m.w || 2); dc++) spawnGroundFlame(row + (m.h || 2) - 1, col + dc);
+    const res = applyIncomingDamage(m.atk * 1.1 - stats.def, 8, row, col, m, "餘燼烙印", true);
+    if (!res.parried) {
+      playerBurnMs = Math.max(playerBurnMs, 3000);
+      playerSlowMs = Math.max(playerSlowMs, 2500);
+      updateDebuffOverlays();
+    }
+    setTicker(res.parried ? `🛡️ 招架「${m.name}」餘燼烙印！免除燃燒與緩速（受 ${res.finalDmg} 傷）` : `🔥 ${m.name}「餘燼烙印」留下餘燼，你陷入燃燒與緩速！`);
+  }
+  renderBossOverlay();
+  return true;
+}
 function executeGateBossSkill(row, col, m, stats) {
   const gate = GATE_BOSSES[m.gateBossDepth];
   if (!gate) return false;
@@ -3027,9 +3055,9 @@ function updatePetBuffBar(force = false) {
   bar.classList.remove("is-empty");
   const def = PET_TYPES[pet.type], rar = RARITIES[pet.rarity];
   const fx = pet.type === "buff" ? "⚔️ 傷害 +20%"
-    : pet.type === "support" ? "🛡️ 護盾減傷 20%・淨化"
+    : pet.type === "support" ? "🛡️ 減少人物所受傷害 20%"
     : "💚 每秒回復 5%";
-  bar.innerHTML = `<span class="pet-buff-pill" data-rarity="${pet.rarity}"><span class="pet-buff-icon">${def.icon}</span><b style="color:${rar.color};">${pet.name}</b><span>${fx}</span><span class="pet-buff-dmg">寵傷 ${(petDamagePct(pet) * 100).toFixed(1)}%</span></span>`;
+  bar.innerHTML = `<span class="pet-buff-pill" data-rarity="${pet.rarity}"><b style="color:${rar.color};">${pet.name}</b><span>${fx}</span><span class="pet-buff-dmg">寵傷 ${(petDamagePct(pet) * 100).toFixed(1)}%</span></span>`;
 }
 function petDropChance(linkCount) {
   // Stage 1: link-size drop chance. 4->0.4%, 5->1.0%, 6->2.5%, then a
@@ -3040,7 +3068,8 @@ function petDropChance(linkCount) {
   else if (linkCount === 5) baseChance = 0.010;
   else if (linkCount >= 40) baseChance = 0.40;
   else baseChance = 0.025 * Math.pow(0.40 / 0.025, (linkCount - 6) / 34);
-  return Math.min(1, baseChance * 2) * 0.5;
+  const chance = Math.min(1, baseChance * 2) * 0.5;
+  return Math.max(0, Math.min(1, linkCount >= 5 ? chance * 1.5 : chance));
 }
 const PET_RARITY_BY_DEPTH = [
   // [minDepth, common, uncommon, rare, legendary, ancient]  (percent)
@@ -3068,6 +3097,10 @@ function currentPetDropDepth() {
   return Math.max(currentDepth || 0, floorDepth);
 }
 
+const animatedPetLootIds = new Set();
+function petMagicCircleSVG(cls = "pet-magic-circle") {
+  return `<svg class="${cls}" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="36" stroke-dasharray="5 4"/><polygon points="50,14 81,68 19,68"/><polygon points="50,86 19,32 81,32"/><circle cx="50" cy="50" r="7"/></svg>`;
+}
 function spawnPetDropFx(r, c, pet) {
   const fx = document.getElementById("fx-layer");
   if (!fx) return;
@@ -3083,9 +3116,10 @@ function spawnPetDropFx(r, c, pet) {
     const dist = 34 + Math.random() * 30;
     particles += `<span class="pet-drop-particle" style="--dx:${Math.cos(ang) * dist}px;--dy:${Math.sin(ang) * dist - 14}px;animation-delay:${Math.random() * 90}ms"></span>`;
   }
-  el.innerHTML = `<span class="pet-drop-beam"></span><span class="pet-drop-ring"></span><span class="pet-drop-ring is-late"></span>${particles}<span class="pet-drop-pop">${def.icon}</span><span class="pet-drop-label">獲得寵物！${rar.name}</span>`;
+  el.dataset.petType = pet.type;
+  el.innerHTML = `${petMagicCircleSVG("pet-magic-circle pet-drop-circle")}<span class="pet-drop-beam"></span><span class="pet-drop-ring"></span><span class="pet-drop-ring is-late"></span>${particles}<span class="pet-drop-pop">${petIconHtml(pet.type, "pet-icon-img pet-drop-pop-img")}</span><span class="pet-drop-label">獲得寵物！${rar.name}</span>`;
   fx.appendChild(el);
-  setTimeout(() => el.remove(), 1250);
+  setTimeout(() => el.remove(), 1600);
 }
 function grantPetToBag(pet, r, c, sourceLabel) {
   // Dropped pets go to the pet bag and do NOT take effect until equipped.
@@ -3399,7 +3433,8 @@ function gameTick() {
           return;
         }
         m.skillTelegraphed = false;
-        if (m.gateBossDepth && executeGateBossSkill(e.row, e.col, m, stats)) {
+        if (m.isMiniBoss && executeMiniBossSkill(e.row, e.col, m, stats)) {
+        } else if (m.gateBossDepth && executeGateBossSkill(e.row, e.col, m, stats)) {
           renderBossOverlay();
         } else {
         const res = applyIncomingDamage(m.atk * 2.0 - stats.def, 12, e.row, e.col, m, "雷霆滅世息", true);

@@ -115,7 +115,7 @@
     to { transform: translateY(-7px); }
   }
   .title-logo-img {
-    width: min(86vw, 340px);
+    width: min(68vw, 255px);
     height: auto;
     object-fit: contain;
     filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 22px rgba(250, 204, 21, 0.32));
@@ -2600,7 +2600,7 @@
   .boss-intro {
     position: fixed; inset: 0; z-index: 999; pointer-events: none !important;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    animation: bossIntroSweep 1s ease forwards;
+    animation: bossIntroSweep 1.5s ease forwards;
   }
   .boss-intro-name {
     font-size: clamp(44px, 13vw, 84px); font-weight: 900; letter-spacing: 0.08em;
@@ -2864,7 +2864,6 @@
     animation: scarletPulse 2.4s ease-out forwards;
   }
   @keyframes scarletPulse { 0%{opacity:0} 18%{opacity:1} 55%{opacity:.65} 100%{opacity:0} }
-  .talisman-particle { animation-name: talismanCurve !important; }
   @keyframes talismanCurve {
     0% { transform: translate(0,0) rotate(0deg) scale(calc(var(--tsz,1) * 0.45)); opacity:0; }
     30% { opacity:1; transform: translate(var(--tmid,0px),-46px) rotate(calc(var(--trot,0deg) * 0.6)) scale(calc(var(--tsz,1) * 1.1)); }
@@ -2977,3 +2976,34 @@
   #mine-container { min-width:0; max-width:100%; overflow:hidden; box-sizing:border-box; }
   #fx-layer { z-index:50; pointer-events:none; }
   .web-root-countdown { z-index:60; }
+
+  .talisman-particle { position:absolute; width:44px; height:auto; pointer-events:none; z-index:55;
+    filter: drop-shadow(0 0 10px rgba(56,189,248,0.95)); animation: talismanCurve 0.75s ease-out forwards; }
+  .talisman-big { position:absolute; width:34%; max-width:150px; height:auto; pointer-events:none; z-index:56;
+    transform: translate(-50%,-50%) rotate(var(--bang,0deg));
+    filter: drop-shadow(0 0 14px rgba(56,189,248,1)) drop-shadow(0 0 30px rgba(59,130,246,0.7));
+    animation: talismanSlap 0.22s ease-out; }
+  @keyframes talismanSlap { 0%{transform:translate(-50%,-50%) rotate(var(--bang,0deg)) scale(1.8);opacity:0}
+    100%{transform:translate(-50%,-50%) rotate(var(--bang,0deg)) scale(1);opacity:1} }
+  .talisman-fade { transition: opacity 0.4s ease-out; opacity:0 !important; }
+  .scarlet-mark-img { position:absolute; left:50%; top:42%; width:46%; max-width:210px; height:auto;
+    transform:translate(-50%,-50%); pointer-events:none; z-index:54;
+    filter: drop-shadow(0 0 16px rgba(244,63,94,0.95));
+    animation: scarletMarkIn 2.6s ease-out forwards; }
+  @keyframes scarletMarkIn { 0%{opacity:0;transform:translate(-50%,-50%) rotate(-160deg) scale(0.6)}
+    35%{opacity:1;transform:translate(-50%,-50%) rotate(0deg) scale(1)}
+    80%{opacity:1} 100%{opacity:0} }
+
+  .talisman-ghost { position:absolute; width:44px; height:auto; pointer-events:none; z-index:54;
+    opacity:0.35; filter: drop-shadow(0 0 8px rgba(56,189,248,0.8));
+    animation: talismanCurve 0.32s ease-out forwards; }
+
+  .talisman-particle, .talisman-ghost { width: var(--cell-size, 56px); height: var(--cell-size, 56px); object-fit: contain; }
+  @keyframes talismanCurve {
+    0% { transform: translate(0,0) rotate(0deg) scale(1.0); opacity:0; }
+    25% { opacity:1; }
+    60% { transform: translate(var(--tmid,0px),-30px) rotate(calc(var(--trot,0deg) * 0.6)) scale(1.5); opacity:1; }
+    100% { transform: translate(var(--tdx,0px),16px) rotate(var(--trot,0deg)) scale(2.0); opacity:0; }
+  }
+
+  .talisman-particle, .talisman-ghost, .talisman-big { animation: none !important; }

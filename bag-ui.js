@@ -2133,7 +2133,7 @@ function startBossTest(idx) {
     floorProgress: state.floorProgress, bagEquip: state.bagEquip,
   }));
   window.__bossTestActive = true;
-  const lv = Math.min(50, 8 + floorIdx * 6);
+  const lv = Math.max(1, Math.min(50, -2 + floorIdx * 6));
   state.level = lv;
   const rarity = floorIdx >= 4 ? "legendary" : "epic";
   for (const slot of ["weapon", "helmet", "armor", "gloves", "pants", "boots", "ring1", "ring2"]) {

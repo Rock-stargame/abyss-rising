@@ -467,7 +467,7 @@ function createWorldBossTile(floorIdx) {
   const gate = gateBossForFloor(floorIdx);
   const milestoneDepth = milestoneDepthForFloor(floorIdx);
   const scale = (2.6 + floorIdx * 0.85) * theme.hpScale;
-  const maxHp = Math.round(BOSS_TEMPLATE.baseHp * scale * MONSTER_STRENGTH_MULT);
+  const maxHp = Math.round(BOSS_TEMPLATE.baseHp * scale * MONSTER_STRENGTH_MULT * 1.4);
   return {
     type: "monster", id: nextUid(), monsterId: BOSS_TEMPLATE.id,
     name: gate ? gate.name : `世界王・${theme.name}霸主`, lv: theme.monsterLv[1] + 5,
@@ -475,7 +475,10 @@ function createWorldBossTile(floorIdx) {
     gateBossDepth: gate ? gate.depth : null, gatePhase: 1, gateSkillCount: 0,
     worldBossFloorIdx: floorIdx, worldBossDepth: milestoneDepth,
     isMiniBoss: false, w: gate ? gate.w : 3, h: gate ? gate.h : 3, hp: maxHp, maxHp,
-    atk: Math.round(BOSS_TEMPLATE.baseAtk * (1.45 + floorIdx * 0.35) * theme.atkScale * MONSTER_STRENGTH_MULT * BOSS_DMG_MULT),
+    atk: Math.round(Math.max(
+      Math.round(BOSS_TEMPLATE.baseAtk * (1.45 + floorIdx * 0.35) * theme.atkScale * MONSTER_STRENGTH_MULT * BOSS_DMG_MULT),
+      Math.round(((WILD_MINIBOSSES[theme.miniBoss] || {}).atk || 15) * 2.0 * 1.25 * theme.atkScale)
+    ) * 1.4),
     atkCd: 2.1, atkTimer: 1.8,
     exp: Math.round(BOSS_TEMPLATE.exp * (2.2 + floorIdx * 0.6)),
     gold: Math.round(BOSS_TEMPLATE.gold * (2.5 + floorIdx * 0.7)),
@@ -549,7 +552,7 @@ function showBossIntro(name, lv) {
   el.className = "boss-intro";
   el.innerHTML = `<div class="boss-intro-name">${name}</div>`;
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 1050);
+  setTimeout(() => el.remove(), 1550);
 }
 function spawnGateBossBoard(floorIdx) {
   gateKillDepth = null;
@@ -2677,6 +2680,12 @@ function applyScarletMark(m) {
   document.querySelectorAll(".scarlet-vignette").forEach(el => el.remove());
   const vg = document.createElement("div"); vg.className = "scarlet-vignette";
   document.body.appendChild(vg); setTimeout(() => vg.remove(), 2400);
+  const host = document.getElementById("mine-container") || document.getElementById("mine-frame");
+  if (host) {
+    const mark = document.createElement("img");
+    mark.className = "scarlet-mark-img"; mark.src = "https://i.ibb.co/zVXVTJXw/image.png";
+    host.appendChild(mark); setTimeout(() => mark.remove(), 2600);
+  }
   window.playerDefDownStacks = Math.min(2, (window.playerDefDownStacks || 0) + 1);
   window.playerDefDownUntil = Date.now() + 6000;
   clearInterval(scarletBleedTimer);
@@ -2692,33 +2701,64 @@ function applyScarletMark(m) {
 function clearScarletMark() {
   clearInterval(scarletBleedTimer); scarletBleedTimer = null;
   window.playerDefDownStacks = 0; window.playerDefDownUntil = 0;
-  document.querySelectorAll(".talisman-particle,.scarlet-vignette").forEach(el => el.remove());
+  document.querySelectorAll(".talisman-particle,.talisman-big,.scarlet-vignette,.scarlet-mark-img").forEach(el => el.remove());
 }
-function spawnTalismanBurst(row, col, m) {
+function spawnTalismanBurst(row, col, m, stats) {
   const host = document.getElementById("boss-dom-" + m.id);
-  const layer = document.getElementById("mine-frame") || document.body;
-  const n = 8 + Math.floor(Math.random() * 7);
-  for (let i = 0; i < n; i++) {
-    const el = document.createElement("div");
-    el.className = "talisman-particle";
-    const glyphs = [
-      '<svg viewBox="0 0 40 64"><path d="M20 4 a14 14 0 1 1 -10 24 a9 9 0 1 0 12 -12" fill="none" stroke="#7dd3fc" stroke-width="2.5"/><circle cx="20" cy="46" r="4" fill="none" stroke="#38bdf8" stroke-width="2"/></svg>',
-      '<svg viewBox="0 0 40 64"><path d="M4 32 Q20 8 36 32 Q20 56 4 32Z" fill="none" stroke="#7dd3fc" stroke-width="2.5"/><circle cx="20" cy="32" r="6" fill="none" stroke="#38bdf8" stroke-width="2"/></svg>',
-      '<svg viewBox="0 0 40 64"><path d="M20 4 L36 24 L20 60 L4 24Z M20 16 L28 26 L20 44 L12 26Z" fill="none" stroke="#7dd3fc" stroke-width="2.2"/></svg>',
-    ];
-    el.innerHTML = glyphs[i % glyphs.length];
-    const sz = 0.65 + Math.random() * 0.8;
-    el.style.left = (45 + Math.random() * 10) + "%";
-    el.style.top = (40 + Math.random() * 15) + "%";
-    el.style.setProperty("--tsz", sz.toFixed(2));
-    el.style.setProperty("--trot", Math.round(Math.random() * 70 - 35) + "deg");
-    el.style.setProperty("--tdx", Math.round(Math.random() * 160 - 80) + "px");
-    el.style.setProperty("--tmid", Math.round(Math.random() * 220 - 110) + "px");
-    el.style.animationDuration = (950 + Math.random() * 350) + "ms";
+  const layer = document.getElementById("mine-container") || document.getElementById("mine-frame") || document.body;
+  const SRC = "https://i.ibb.co/HL524x1c/Gemini-Generated-Image-27.png";
+  AudioEngine.playBossCharge();
+  for (let i = 0; i < 3; i++) {
+    const el = document.createElement("img");
+    el.className = "talisman-particle"; el.src = SRC;
+    el.style.left = "46%"; el.style.top = "42%";
+    el.style.setProperty("--tmid", (i - 1) * 90 + "px");
+    el.style.setProperty("--tdx", (i - 1) * 60 + "px");
+    el.style.setProperty("--trot", (Math.atan2(16 - (-30), (i - 1) * 60 - (i - 1) * 90) - Math.PI / 2) * 180 / Math.PI + "deg");
+    el.style.animationDuration = (280 + i * 40) + "ms"; el.style.animationDelay = (i * 60) + "ms";
     layer.appendChild(el);
-    setTimeout(() => el.remove(), 1400);
+    const _ang = (Math.atan2(46, (i - 1) * -30) - Math.PI / 2) * 180 / Math.PI;
+    el.animate([
+      { transform: `translate(0,0) rotate(${_ang}deg) scale(1.0)`, opacity: 0 },
+      { opacity: 1, offset: 0.25 },
+      { transform: `translate(${(i-1)*90}px,-30px) rotate(${_ang}deg) scale(1.5)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${(i-1)*60}px,16px) rotate(${_ang}deg) scale(2.0)`, opacity: 0 }
+    ], { duration: 280 + i * 40, delay: i * 60, easing: "ease-out", fill: "forwards" });
+    setTimeout(() => el.remove(), 500 + i * 60);
+    for (let g = 1; g <= 3; g++) {
+      const ghost = document.createElement("img");
+      ghost.className = "talisman-ghost"; ghost.src = SRC;
+      ghost.style.left = "46%"; ghost.style.top = "42%";
+      ghost.style.setProperty("--tmid", (i - 1) * 90 + "px");
+      ghost.style.setProperty("--tdx", (i - 1) * 60 + "px");
+      ghost.style.setProperty("--trot", (Math.atan2(46, (i - 1) * -30) - Math.PI / 2) * 180 / Math.PI + "deg");
+      ghost.style.animationDuration = (280 + i * 40) + "ms";
+      ghost.style.animationDelay = (i * 60 + g * 45) + "ms";
+      layer.appendChild(ghost);
+      ghost.animate([
+        { transform: `translate(0,0) rotate(${_ang}deg) scale(1.0)`, opacity: 0.35 },
+        { transform: `translate(${(i-1)*60}px,16px) rotate(${_ang}deg) scale(2.0)`, opacity: 0 }
+      ], { duration: 280 + i * 40, delay: i * 60 + g * 45, easing: "ease-out", fill: "forwards" });
+      setTimeout(() => ghost.remove(), 650 + i * 60);
+    }
   }
   if (host) { host.classList.remove("boss-shake"); void host.offsetWidth; host.classList.add("boss-shake"); }
+  const angles = [-18, 5, 21], spots = [[30, 32], [52, 48], [68, 30]];
+  angles.forEach((ang, i) => {
+    setTimeout(() => {
+      const big = document.createElement("img");
+      big.className = "talisman-big"; big.src = SRC;
+      big.style.left = spots[i][0] + "%"; big.style.top = spots[i][1] + "%";
+      big.style.setProperty("--bang", ang + "deg");
+      layer.appendChild(big);
+      AudioEngine.playExplosion(); triggerShake(false);
+      if (stats) {
+        const res = applyIncomingDamage(m.atk * 1.7 / 3 - stats.def / 3, 4, row, col, m, "符咒衝擊", true);
+        spawnFloatText(row, col, "-" + res.finalDmg, "boss-skill", (i - 1) * 30, -40 - i * 10);
+      }
+      setTimeout(() => { big.classList.add("talisman-fade"); setTimeout(() => big.remove(), 400); }, 900);
+    }, 420 + i * 180);
+  });
 }
 function executeGateBossSkill(row, col, m, stats) {
   const gate = GATE_BOSSES[m.gateBossDepth];
@@ -2785,9 +2825,8 @@ function executeGateBossSkill(row, col, m, stats) {
     const p2 = m.gatePhase === 2;
     if (p2 && m.gateSkillCount % 2 === 0 && Date.now() > (m.talismanCdUntil || 0)) {
       m.talismanCdUntil = Date.now() + 9000;
-      spawnTalismanBurst(row, col, m);
-      const res = applyIncomingDamage(m.atk * 1.7 - stats.def, 12, row, col, m, "符咒衝擊", true);
-      setTicker(`🧧 ${m.name}「符咒衝擊」符咒撲面，造成 ${res.finalDmg} 點傷害！`);
+      spawnTalismanBurst(row, col, m, stats);
+      setTicker(`🧧 ${m.name}「符咒衝擊」三張符咒依序貼屏！`);
       return true;
     }
     const res = applyIncomingDamage(m.atk * 1.4 - stats.def, 12, row, col, m, "猩紅印記", true);
@@ -2812,9 +2851,13 @@ function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", is
   const supportPet = getEquippedPet();
   const shieldMult = (supportPet && supportPet.type === "support") ? 0.80 : 1.0;
   const defDownMult = (window.playerDefDownStacks > 0 && Date.now() < window.playerDefDownUntil) ? 1 + 0.2 * window.playerDefDownStacks : 1.0;
-  const finalDmg = parried
+  let finalDmg = parried
     ? Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * defDownMult * (1 - PARRY_REDUCTION)))
     : Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * defDownMult));
+  if (m && (m.isWorldBoss || m.gateBossDepth)) {
+    const floorDmg = Math.max(1, Math.round(m.atk * 0.25 * shieldMult * defDownMult * (parried ? (1 - PARRY_REDUCTION) : 1)));
+    finalDmg = Math.max(finalDmg, floorDmg);
+  }
   state.hp = Math.max(0, state.hp - finalDmg);
   const _gs = document.getElementById("game-screen");
   if (_gs) { _gs.classList.remove("screen-shake"); void _gs.offsetWidth; _gs.classList.add("screen-shake"); setTimeout(() => _gs.classList.remove("screen-shake"), 220); }

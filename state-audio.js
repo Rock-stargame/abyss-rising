@@ -589,10 +589,10 @@ function openTestResetModal() {
   showModal("🧪 測試版進度與重置", `
     <div style="font-size:12px;color:#e6cfa8;line-height:1.6;">選擇要快速套用的測試等級與資源進度，或完全重置存檔回到 Lv.1 起始狀態。</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+      <button class="btn-demo" onclick="applyTestPreset(2)">🚀 套用 Lv.2 進度</button>
       <button class="btn-demo" onclick="applyTestPreset(12)">🚀 套用 Lv.12 進度</button>
       <button class="btn-demo" onclick="applyTestPreset(22)">🚀 套用 Lv.22 進度</button>
       <button class="btn-demo" onclick="applyTestPreset(32)">🚀 套用 Lv.32 進度</button>
-      <button class="btn-demo" onclick="applyTestPreset(42)">🚀 套用 Lv.42 進度</button>
     </div>
     <div style="margin-top:12px;padding-top:10px;border-top:1px solid #4e3928;display:flex;gap:8px;justify-content:flex-end;">
       <button class="btn-secondary" onclick="closeModal()">關閉</button>

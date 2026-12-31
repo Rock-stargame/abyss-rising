@@ -2136,7 +2136,7 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
       setTicker("💥 巨型 2×2 菁英怪撞破四格礦脈現身（強度+100%）！");
     } else {
       grid[r][c] = mon;
-      spawnBurst(r, c, "monster", 1.15); spawnFloatText(r, c, "發現怪物！", "hurt");
+      spawnBurst(r, c, "monster", 1.15);
     }
     return;
   }

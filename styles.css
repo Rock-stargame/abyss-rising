@@ -2969,3 +2969,11 @@
   .web-root-countdown { position:absolute; left:50%; top:12px; transform:translateX(-50%);
     background:rgba(10,8,6,0.72); color:#fde68a; font-weight:900; font-size:18px;
     padding:4px 14px; border-radius:999px; pointer-events:none; z-index:60; }
+
+  #lobby-screen:not(.hidden) #quick-potion-btn, #title-screen:not(.hidden) #quick-potion-btn { display:none !important; }
+  #game-screen { max-width:480px; margin:0 auto; min-width:0; box-sizing:border-box; }
+  #mine-area-wrap, #mine-grid { min-width:0; max-width:100%; box-sizing:border-box; }
+  #mine-frame { min-width:0; max-width:100%; overflow:visible; box-sizing:border-box; }
+  #mine-container { min-width:0; max-width:100%; overflow:hidden; box-sizing:border-box; }
+  #fx-layer { z-index:50; pointer-events:none; }
+  .web-root-countdown { z-index:60; }

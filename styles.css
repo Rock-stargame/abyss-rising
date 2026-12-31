@@ -868,22 +868,22 @@
   .pet-bag-icon { font-size: 30px; line-height: 1.15; }
   .pet-slot[data-rarity="common"] .pet-slot-icon, .pet-card[data-rarity="common"] .pet-card-icon,
   .pet-bag-slot[data-rarity="common"] .pet-bag-icon,
-  .pet-companion[data-rarity="common"] .pet-body { filter: drop-shadow(0 0 5px rgba(226, 232, 240, 0.75)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-companion[data-rarity="common"] .pet-body { filter: none; }
   .pet-slot[data-rarity="uncommon"] .pet-slot-icon, .pet-card[data-rarity="uncommon"] .pet-card-icon,
   .pet-bag-slot[data-rarity="uncommon"] .pet-bag-icon,
-  .pet-companion[data-rarity="uncommon"] .pet-body { filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.85)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-companion[data-rarity="uncommon"] .pet-body { filter: none; }
   .pet-slot[data-rarity="rare"] .pet-slot-icon, .pet-card[data-rarity="rare"] .pet-card-icon,
   .pet-bag-slot[data-rarity="rare"] .pet-bag-icon,
-  .pet-companion[data-rarity="rare"] .pet-body { filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.9)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-companion[data-rarity="rare"] .pet-body { filter: none; }
   .pet-slot[data-rarity="epic"] .pet-slot-icon, .pet-card[data-rarity="epic"] .pet-card-icon,
   .pet-bag-slot[data-rarity="epic"] .pet-bag-icon,
-  .pet-companion[data-rarity="epic"] .pet-body { filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.95)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-companion[data-rarity="epic"] .pet-body { filter: none; }
   .pet-slot[data-rarity="legendary"] .pet-slot-icon, .pet-card[data-rarity="legendary"] .pet-card-icon,
   .pet-bag-slot[data-rarity="legendary"] .pet-bag-icon,
-  .pet-companion[data-rarity="legendary"] .pet-body { filter: drop-shadow(0 0 9px rgba(251, 146, 60, 1)) drop-shadow(0 0 16px rgba(249, 115, 22, 0.6)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-companion[data-rarity="legendary"] .pet-body { filter: none; }
   .pet-slot[data-rarity="ancient"] .pet-slot-icon, .pet-card[data-rarity="ancient"] .pet-card-icon,
   .pet-bag-slot[data-rarity="ancient"] .pet-bag-icon,
-  .pet-companion[data-rarity="ancient"] .pet-body { filter: drop-shadow(0 0 9px rgba(251, 113, 133, 1)) drop-shadow(0 0 17px rgba(244, 63, 94, 0.68)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.65)); }
+  .pet-companion[data-rarity="ancient"] .pet-body { filter: none; }
   .pet-card-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
   .pet-card {
     display: flex; align-items: center; gap: 10px; padding: 9px 11px;
@@ -2767,3 +2767,205 @@
   .loot-rarity-glow.ancient { background: radial-gradient(circle, rgba(255,251,200,0.60), rgba(244,63,94,0.39) 45%, rgba(168,85,247,0.22) 72%, transparent 90%); box-shadow: 0 0 13px rgba(254,240,138,0.60), 0 0 18px rgba(244,63,94,0.46); }
   .ancient-light-pillar { opacity: 0.7; }
   .ancient-aura-ring { opacity: 0.7; }
+
+  /* Forge animation: fully borderless / transparent, no card box. */
+  #forge-anim-overlay {
+    background: transparent !important; backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important; padding: 0 !important;
+    border: none !important; box-shadow: none !important; pointer-events: none;
+  }
+  #forge-anim-overlay .forge-stage {
+    background: transparent !important; border: none !important;
+    box-shadow: none !important; backdrop-filter: none !important;
+    padding: 0 !important; border-radius: 0 !important; overflow: visible !important;
+  }
+  #forge-anim-overlay .forge-progress-track {
+    width: min(78vw, 340px); height: 14px; border-radius: 999px;
+    background: rgba(255,255,255,0.16) !important; border: none !important;
+    box-shadow: none !important; overflow: hidden; pointer-events: none;
+  }
+  #forge-anim-overlay .forge-progress-fill { border-radius: 999px; }
+
+  /* Forge overlay: animation layer click-through, result card clickable. */
+  #forge-anim-overlay { pointer-events: auto !important; z-index: 200 !important; }
+  #forge-anim-overlay .forge-stage,
+  #forge-anim-overlay .forge-progress-track { pointer-events: none !important; }
+  #forge-anim-overlay .forge-result-card,
+  #forge-anim-overlay .bs-showcase-card,
+  #forge-anim-overlay button { pointer-events: auto !important; position: relative; z-index: 2; }
+
+  /* Forge result badge: larger, rarity-colored. */
+  .bs-badge {
+    font-size: 19px !important; font-weight: 900; letter-spacing: 3px;
+    padding: 8px 26px !important; border: 2px solid currentColor;
+    border-radius: 999px; background: rgba(0,0,0,0.55);
+    pointer-events: none; position: relative; z-index: 2;
+  }
+  .bs-showcase-card { padding-top: 14px !important; }
+
+  /* Forge badge straddling the result card top border. */
+  .bs-showcase-card, .forge-result-card {
+    position: relative !important; overflow: visible !important;
+    padding-top: 34px !important; margin-top: 22px;
+  }
+  .bs-showcase-card .bs-badge, .forge-result-card .bs-badge {
+    position: absolute !important; top: 0; left: 50%;
+    transform: translate(-50%, -50%);
+    white-space: nowrap; z-index: 3;
+    background: #1a120b !important; pointer-events: none !important;
+  }
+
+  /* Forge result card: push equip icon + mini anvil down from badge. */
+  .bs-showcase-card, .forge-result-card { padding-top: 54px !important; }
+  .bs-anvil-stage { margin-top: 14px !important; }
+
+  /* Diablo-style equipped item overlay card. */
+  .eq-card-overlay { background: rgba(0,0,0,0.55) !important; }
+  .eq-card {
+    width: min(86vw, 320px) !important; max-height: 82dvh !important;
+    border: 2px solid var(--eq-rarity-color) !important; border-radius: 10px !important;
+    background: linear-gradient(180deg, rgba(28,22,16,0.97), rgba(10,8,6,0.97)) !important;
+    box-shadow: 0 18px 48px rgba(0,0,0,0.85), 0 0 22px -6px var(--eq-rarity-color) !important;
+  }
+  .eq-card-art { width: 140px !important; height: 140px !important; }
+  .eq-card-img { width: 128px !important; height: 128px !important; }
+  .eq-card-name { font-size: 20px !important; margin-top: 4px; }
+  .eq-card-affixes { overflow-y: auto; width: 100%; margin-top: 10px; }
+  .eq-card-row { display: flex; justify-content: space-between; padding: 5px 6px; line-height: 1.5; border-bottom: 1px solid rgba(255,255,255,0.07); }
+
+  .boss-entity.is-phase2 .gate-boss-img { filter: drop-shadow(0 0 14px rgba(244,63,94,0.9)) saturate(1.4); }
+  .gate-boss-390 .gate-boss-img { object-fit: contain; }
+
+  /* Blood Judge Phase 2 programmatic transform + talisman particles. */
+  .boss-entity.boss-phase-2 .gate-boss-img {
+    filter: drop-shadow(0 0 16px rgba(244,63,94,0.95)) brightness(1.15) saturate(1.5);
+    animation: phase2Pulse 1.1s ease-in-out infinite alternate;
+  }
+  .boss-entity.boss-phase-2 { box-shadow: 0 0 26px 4px rgba(225,29,72,0.65), inset 0 0 18px rgba(255,255,255,0.25); }
+  @keyframes phase2Pulse { from { filter: drop-shadow(0 0 10px rgba(244,63,94,0.7)) brightness(1.05); } to { filter: drop-shadow(0 0 20px rgba(255,255,255,0.9)) brightness(1.25) saturate(1.6); } }
+  body.phase2-flash::after { content:""; position:fixed; inset:0; background:rgba(225,29,72,0.35); pointer-events:none; z-index:900; }
+  .talisman-particle {
+    position:absolute; z-index:60; pointer-events:none !important;
+    width:26px; height:52px; background:linear-gradient(180deg,#fef3c7,#f59e0b);
+    color:#991b1b; font-weight:900; font-size:18px; text-align:center; line-height:52px;
+    border:1px solid #b45309; border-radius:3px;
+    animation: talismanFly 850ms ease-out forwards;
+  }
+  @keyframes talismanFly {
+    0% { transform: translate(0,0) rotate(0deg) scale(calc(var(--tsz,1) * 0.5)); opacity:0; }
+    25% { opacity:1; }
+    100% { transform: translate(var(--tdx,0px), 30px) rotate(var(--trot,0deg)) scale(calc(var(--tsz,1) * 2.6)); opacity:0; }
+  }
+
+  /* Scarlet mark blood-vignette + curved talisman flight (390 only). */
+  .scarlet-vignette {
+    position: fixed; inset: 0; z-index: 850; pointer-events: none !important;
+    background: radial-gradient(ellipse at center, transparent 52%, rgba(153,27,27,0.55) 88%, rgba(69,10,10,0.85) 100%);
+    animation: scarletPulse 2.4s ease-out forwards;
+  }
+  @keyframes scarletPulse { 0%{opacity:0} 18%{opacity:1} 55%{opacity:.65} 100%{opacity:0} }
+  .talisman-particle { animation-name: talismanCurve !important; }
+  @keyframes talismanCurve {
+    0% { transform: translate(0,0) rotate(0deg) scale(calc(var(--tsz,1) * 0.45)); opacity:0; }
+    30% { opacity:1; transform: translate(var(--tmid,0px),-46px) rotate(calc(var(--trot,0deg) * 0.6)) scale(calc(var(--tsz,1) * 1.1)); }
+    72% { transform: translate(var(--tdx,0px),18px) rotate(var(--trot,0deg)) scale(calc(var(--tsz,1) * 2.1)); opacity:1; }
+    86% { transform: translate(var(--tdx,0px),22px) rotate(var(--trot,0deg)) scale(calc(var(--tsz,1) * 2.2)); opacity:1; filter:brightness(1.5); }
+    100% { transform: translate(var(--tdx,0px),26px) rotate(var(--trot,0deg)) scale(calc(var(--tsz,1) * 2.2)); opacity:0; }
+  }
+
+  .scarlet-vignette { z-index: 9999 !important; }
+  .gate-boss-art.monster-atk-pulse { animation: monsterAtkPulse 280ms ease-out !important; overflow: visible; }
+
+  /* Phase2: no square box; talisman blue translucent glyphs; img pulse. */
+  .boss-entity.boss-phase-2 { box-shadow: none !important; background: transparent !important; border: none !important; }
+  .boss-entity.boss-phase-2::before, .boss-entity.boss-phase-2::after { content: none !important; background: none !important; box-shadow: none !important; }
+  .gate-boss-img.monster-atk-pulse { animation: monsterAtkPulse 300ms ease-out !important; }
+  .talisman-particle {
+    background: transparent !important; border: none !important; color: transparent;
+    opacity: 0.6; filter: drop-shadow(0 0 8px rgba(56,189,248,0.9));
+  }
+  .talisman-particle svg { width: 100%; height: 100%; overflow: visible; }
+  .paperdoll--lobby #lobby-hero-img { transform: translateY(-14px) scale(1.3); transform-origin: bottom center; }
+
+  /* HUD portrait aligns with HP bar width. */
+  .hud-portrait-wrap { width: 100% !important; height: auto !important; }
+  #hud-hero-btn { width: 100%; display: block; padding: 0; }
+  #hud-hero-img { width: 100%; height: auto; display: block; object-fit: contain; }
+  .hud-portrait-wrap { position: relative; margin-bottom: 0; }
+  #hud-lv-pill {
+    position: absolute; left: auto; right: 4px; bottom: 4px; transform: none;
+    background: rgba(10,8,6,0.72); text-shadow: 0 1px 2px #000;
+    z-index: 5; pointer-events: none;
+  }
+
+  @keyframes monsterAtkPulse {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.22) rotate(-1.5deg); }
+    65% { transform: scale(1.12) rotate(1deg); }
+    100% { transform: scale(1); }
+  }
+  .monster-wrap.monster-atk-pulse,
+  .tile.monster-atk-pulse,
+  .gate-boss-art.monster-atk-pulse,
+  .gate-boss-img.monster-atk-pulse {
+    animation: monsterAtkPulse 280ms ease-out !important;
+    transform-origin: center bottom;
+  }
+
+  .float-txt.hurt { color: #ef4444 !important; font-size: 21px !important; }
+
+  .float-txt.pet-dmg { display: flex; align-items: center; gap: 3px; pointer-events: none; }
+  .float-txt .paw-icon { width: 15px; height: 15px; flex-shrink: 0; pointer-events: none; }
+
+  .float-txt.boss-skill { color: #f87171; font-size: 27px; white-space: nowrap; pointer-events: none;
+    text-shadow: 0 0 10px rgba(239,68,68,.9), 0 2px 4px #000; z-index: 30; }
+  .dot-big-num { white-space: nowrap; }
+  .dot-big-num.bleed { color: #fb7185; }
+  .char-hero-row .char-stats-grid { flex: 1; width: 100%; grid-template-columns: repeat(3, 1fr); }
+
+  .modal-body, .inv-scroll-wrap { overflow-anchor: none; }
+
+  @keyframes screenShake {
+    0%,100% { transform: translate(0,0); }
+    25% { transform: translate(-3px,1px); }
+    50% { transform: translate(3px,-1px); }
+    75% { transform: translate(-2px,-1px); }
+  }
+  #game-screen.screen-shake { animation: screenShake 200ms ease-out; }
+
+  .pet-companion { filter: none !important; box-shadow: none !important; }
+  .pet-companion .pet-field-img { filter: none !important; }
+  .pet-companion::after {
+    content: ""; position: absolute; left: 50%; bottom: 2%; width: 62%; height: 14%;
+    transform: translateX(-50%); border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0,0,0,0.5), rgba(0,0,0,0) 70%);
+    pointer-events: none; z-index: -1;
+  }
+
+  .pet-slot-icon, .pet-bag-icon, .pet-card-icon, .pet-field-img, .loot-pet-icon, .pet-companion, .pet-buff-pill, .pet-icon-img, .pet-body { filter: none !important; }
+
+  .pet-companion, .pet-companion * { filter: none !important; box-shadow: none !important; }
+  .pet-companion::after { content: ""; position: absolute; left: 50%; bottom: 2%; width: 62%; height: 14%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,0.5), rgba(0,0,0,0) 70%); pointer-events: none; z-index: -1; }
+
+  .charge-flame-particle { position:absolute; width:10px; height:16px; border-radius:50% 50% 50% 50%/60% 60% 40% 40%;
+    background: radial-gradient(circle at 50% 80%, #fde68a, #f97316 55%, rgba(220,38,38,0) 75%);
+    pointer-events:none; z-index:40; animation: chargeFlameRise 0.9s ease-out forwards; }
+  @keyframes chargeFlameRise { 0%{transform:translate(0,0) scale(1);opacity:1} 100%{transform:translate(var(--fx,0),-70px) scale(0.3);opacity:0} }
+
+  .gate190-charging { filter: drop-shadow(0 0 18px rgba(249,115,22,0.95)) drop-shadow(0 0 34px rgba(220,38,38,0.7)) !important; }
+
+  .web-camera-overlay { position:fixed; inset:0; width:100vw; height:100dvh; object-fit:cover;
+    pointer-events:none; z-index:9998; animation: webSpinIn 0.45s ease-out; opacity:0.92; }
+  @keyframes webSpinIn { 0%{transform:rotate(0deg) scale(0.3);opacity:0} 100%{transform:rotate(360deg) scale(1);opacity:0.92} }
+  .gate-cocoon-img { width:88%; height:88%; object-fit:contain; pointer-events:none; }
+  .cocoon-fade { animation: cocoonFade 0.5s ease-out forwards; }
+  @keyframes cocoonFade { 0%{opacity:1} 100%{opacity:0} }
+
+  #mine-container, #mine-frame { position:relative; overflow:hidden; }
+  .web-camera-overlay { position:absolute !important; inset:0; width:100% !important; height:100% !important;
+    object-fit:cover; pointer-events:none; }
+
+  .stun-outer-ring, .stun-stars-wrap { display:none !important; }
+  .web-root-countdown { position:absolute; left:50%; top:12px; transform:translateX(-50%);
+    background:rgba(10,8,6,0.72); color:#fde68a; font-weight:900; font-size:18px;
+    padding:4px 14px; border-radius:999px; pointer-events:none; z-index:60; }

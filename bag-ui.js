@@ -3,8 +3,17 @@
 /* =====================================================================
  *  17. MODALS + REGAL ANCIENT RELIC RESTORATION SHOWCASE
  * ===================================================================== */
+let _modalScrollCache = {};
 function showModal(title, bodyHtml, tabsHtml = "", onClose = null, extraBoxClass = "", bgHtml = "") {
   closeEquippedItemCard();
+  const _prevBody = document.querySelector(".modal-body");
+  const _prevTitle = document.querySelector(".modal-title")?.textContent;
+  if (modalOpen && _prevBody && _prevTitle === title) {
+    _modalScrollCache[title] = {
+      body: _prevBody.scrollTop,
+      wraps: [...document.querySelectorAll(".inv-scroll-wrap")].map(el => el.scrollTop),
+    };
+  }
   const root = document.getElementById("modal-root");
   if (!modalOpen) modalPauseStart = performance.now();
   modalOpen = true; modalOpenedAt = performance.now();
@@ -12,6 +21,14 @@ function showModal(title, bodyHtml, tabsHtml = "", onClose = null, extraBoxClass
   root.innerHTML = `<div class="modal-backdrop" id="active-modal-backdrop"><div class="modal-box ${extraBoxClass}" onclick="event.stopPropagation()">${bgHtml}<div class="modal-head"><h3 class="modal-title">${title}</h3><button class="modal-close" id="active-modal-close">×</button></div>${tabsHtml}<div class="modal-body">${bodyHtml}</div></div></div>`;
   document.getElementById("active-modal-backdrop").onclick = () => { if (performance.now() - modalOpenedAt < 400) return; onClose ? onClose() : closeModal(); };
   document.getElementById("active-modal-close").onclick = () => { onClose ? onClose() : closeModal(); };
+  const _saved = _modalScrollCache[title];
+  if (_saved) {
+    const _restore = () => {
+      const b = document.querySelector(".modal-body"); if (b) b.scrollTop = _saved.body;
+      document.querySelectorAll(".inv-scroll-wrap").forEach((el, i) => { if (_saved.wraps[i] != null) el.scrollTop = _saved.wraps[i]; });
+    };
+    _restore(); requestAnimationFrame(_restore);
+  }
 }
 function closeModal(force = false) {
   closeEquippedItemCard();
@@ -132,13 +149,8 @@ function openEquippedItemCard(wearSlot) {
   ov.className = "eq-card-overlay";
   ov.innerHTML = `<div class="eq-card" data-rarity="${eq.rarity}" role="dialog" aria-modal="true" aria-label="${eq.name}" style="--eq-rarity-color:${rarity.color};">
     <button type="button" class="eq-card-close" aria-label="關閉" onclick="closeEquippedItemCard()">×</button>
-    <div class="eq-card-art">${renderEquipIconHTML(eq, "eq-card-img", 84)}</div>
+    <div class="eq-card-art">${renderEquipIconHTML(eq, "eq-card-img", 128)}</div>
     <div class="eq-card-name r-${eq.rarity}">${eq.name}</div>
-    <div class="eq-card-req">
-      <div class="eq-card-req-line"></div>
-      <div class="eq-card-req-text${reqUnmet ? " is-unmet" : ""}">需求等級 Lv.${reqLv}</div>
-      <div class="eq-card-req-line"></div>
-    </div>
     <div class="eq-card-affixes">${affixHtml}
       <div class="eq-card-row eq-card-power"><span class="eq-card-affix-label">戰力評分</span><span class="eq-card-affix-value eq-affix-power">${calcEquipPower(eq)}</span></div>
     </div>
@@ -195,7 +207,6 @@ function openCharModal(tab = "equip") {
   };
   showModal("人物・裝備", `
     <div class="char-hero-row">
-      <div class="char-hero-avatar"><img src="${UI_ICONS.heroStatic}" alt="主角" /></div>
       <div class="char-stats-grid">
         <div>等級：<b style="color:#fde68a;">Lv.${state.level}</b></div><div>生命：<b style="color:#fb7185;">${Math.round(state.hp)}/${state.maxHp}</b></div>
         <div>攻擊：<b style="color:#fbbf24;">${st.atk}</b></div><div>防禦：<b style="color:#93c5fd;">${st.def}</b></div>
@@ -266,7 +277,6 @@ function equipPetAt(index, returnTo = "petModal") {
   if (old) petBagList().push(old);
   state.equippedPet = pet;
   AudioEngine.playEquip();
-  showToast(`${PET_TYPES[pet.type].icon} 已裝備「${pet.name}」（${PET_TYPES[pet.type].name}），效果生效`);
   refreshAfterPetChange(returnTo);
 }
 function unequipPet(returnTo = "petModal") {
@@ -356,30 +366,35 @@ function openPickaxeUpgradeModal() {
 function getEquipSalvageYield(eq) {
   const tier = Math.max(1, Math.min(5, getEquipTier(eq)));
   const rOrder = (RARITIES[eq.rarity] && RARITIES[eq.rarity].order) || 0;
-  const ingotOrder = ["copperIngot", "ironIngot", "silverIngot", "goldIngot", "bloodIngot", "mithrilIngot"];
+  const ingotOrder = ["copperIngot", "ironIngot", "silverIngot", "goldIngot", "mithrilIngot", "bloodIngot"];
   const idx = Math.max(0, Math.min(ingotOrder.length - 1, rOrder));
   const ingotId = ingotOrder[idx];
   const qty = Math.max(1, tier + Math.floor(rOrder / 2));
-  return { ingotId, qty };
+  const yields = [{ ingotId, qty }];
+  const bonusChance = [0.10, 0.15, 0.20, 0.25, 0.30, 0.35][idx] || 0.10;
+  if (idx < ingotOrder.length - 1 && Math.random() < bonusChance) yields.push({ ingotId: ingotOrder[idx + 1], qty: 1 });
+  return { ingotId, qty, yields };
 }
 
 function salvageEquip(uid, returnTab = "all") {
   if (Object.values(state.equipped || {}).some(x => x && x.uid === uid)) {
     showToast("已穿戴中的裝備無法分解，請先卸下"); return;
   }
-  let list = state.bagEquip;
-  let idx = list.findIndex(x => x.uid === uid);
-  if (idx < 0) { list = state.warehouseEquip || []; idx = list.findIndex(x => x.uid === uid); }
-  if (idx < 0) return;
+  if ((state.warehouseEquip || []).some(x => x && x.uid === uid)) {
+    showToast("倉庫內裝備無法拆解，請先取出至背包"); return;
+  }
+  const list = state.bagEquip;
+  const idx = list.findIndex(x => x.uid === uid);
+  if (idx < 0) { showToast("僅能分解背包內的裝備"); return; }
   const eq = list[idx];
-  const { ingotId, qty } = getEquipSalvageYield(eq);
-  const igName = (INGOTS[ingotId] && INGOTS[ingotId].name) || ingotId;
+  const { yields } = getEquipSalvageYield(eq);
   list.splice(idx, 1);
   salvageConfirmUid = null;
-  state.ingots[ingotId] = (state.ingots[ingotId] || 0) + qty;
+  yields.forEach(y => { state.ingots[y.ingotId] = (state.ingots[y.ingotId] || 0) + y.qty; });
+  const igName = yields.map(y => `${(INGOTS[y.ingotId] && INGOTS[y.ingotId].name) || y.ingotId} ×${y.qty}`).join("、");
   selectedBagKey = null;
   AudioEngine.playAnvil(1);
-  showToast(`🔨 分解「${eq.name}」獲得 ${igName} ×${qty}`);
+  showToast(`🔨 分解「${eq.name}」獲得 ${igName}`);
   saveState();
   if (inGame) updateHUD(); else renderLobby();
   if (returnTab === "salvage") openForgeModal("salvage");
@@ -728,8 +743,8 @@ const INGOT_RARITY_META = {
   ironIngot:    { rank: 2, name: "鐵錠",   rarity: "uncommon",  color: "#94a3b8", lvBase: 4 },
   silverIngot:  { rank: 3, name: "銀錠",   rarity: "rare",      color: "#e2e8f0", lvBase: 8 },
   goldIngot:    { rank: 4, name: "金錠",   rarity: "epic",      color: "#facc15", lvBase: 12 },
-  bloodIngot:   { rank: 5, name: "血鋼錠", rarity: "legendary", color: "#e11d48", lvBase: 16 },
-  mithrilIngot: { rank: 6, name: "秘銀錠", rarity: "ancient",   color: "#67e8f9", lvBase: 20 },
+  mithrilIngot: { rank: 5, name: "秘銀錠", rarity: "legendary", color: "#67e8f9", lvBase: 16 },
+  bloodIngot:   { rank: 6, name: "血鋼錠", rarity: "ancient",   color: "#e11d48", lvBase: 20 },
 };
 let forgeSlot = "weapon";
 let forgeIngotId = "copperIngot";
@@ -769,7 +784,7 @@ function startSlotForge() {
   if (owned < qty) { showToast(`礦錠不足（需 ${qty} 個）`); return; }
   const goldCost = getForgeGoldCost(forgeIngotId, qty);
   if (state.gold < goldCost) { showToast(`金幣不足（需 ${goldCost} 金）`); return; }
-  if (!canAddToBag("equip")) { showToast(`背包已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}）`); return; }
+  if (!canAddToBag("equip")) { showToast("背包已滿，請先清理背包"); return; }
 
   const meta = INGOT_RARITY_META[forgeIngotId] || INGOT_RARITY_META.copperIngot;
   const rate = getForgeSuccessRate(qty);
@@ -886,7 +901,7 @@ function onSlotForgeHammerClick() {
         const rCol = RARITIES[eq.rarity]?.color || "#facc15";
         ov.innerHTML = `<div class="forge-result-card" style="border-color:${rCol};--rc:${rCol}44;">
           <div class="forge-result-rays"></div>
-          <div style="font-size:18px;font-weight:900;color:${rCol};position:relative;">✨ 鍛造成功！</div>
+          <div class="bs-badge" style="color:${rCol};border-color:${rCol};">🔥 ${forgeBadgeText(eq.rarity)}</div>
           <div style="position:relative;margin:8px 0;">${renderEquipSVG(eq, 112)}</div>
           <div style="font-size:17px;font-weight:900;color:${rCol};position:relative;">${eq.name}</div>
           <div style="font-size:12.5px;color:#f3e4d0;position:relative;">${formatEquipStats(eq)}</div>
@@ -904,11 +919,19 @@ function onSlotForgeHammerClick() {
     }, 340));
   }
 }
+function forgeBadgeText(rarity) {
+  if (rarity === "common" || rarity === "uncommon") return "淬火初造";
+  if (rarity === "legendary" || rarity === "ancient") return "神鑄甦醒";
+  return "名匠精煉";
+}
 function closeForgeAnimOverlay() {
-  forgeTimers.forEach(clearTimeout); forgeTimers = []; if (typeof stopForgeAutoFx === 'function') stopForgeAutoFx();
-  forgeAnimating = false;
+  forgeTimers.forEach(clearTimeout); forgeTimers = [];
+  if (typeof stopForgeAutoFx === 'function') stopForgeAutoFx();
+  forgeAnimating = false; slotForgeClickState = null;
+  if (typeof window !== "undefined") window.__forge4Reset && window.__forge4Reset();
   const ov = document.getElementById("forge-anim-overlay");
-  if (ov) { ov.classList.add("hidden"); ov.innerHTML = ""; }
+  if (ov) { ov.onclick = null; ov.classList.add("hidden"); ov.innerHTML = ""; }
+  if (typeof updateHUD === "function") updateHUD();
 }
 
 function forgeTabIcon(kind) {
@@ -994,7 +1017,7 @@ function openForgeModal(tab = "ores") {
     </div>`, tabsHtml, null, "forge-themed", getForgeBgSvg());
     return;
   if (tab === "salvage") {
-    const list = [...(state.bagEquip || []), ...(state.warehouseEquip || [])];
+    const list = [...(state.bagEquip || [])];
     if (!selectedForgeKey || !list.some(x => "eq_" + x.uid === selectedForgeKey)) {
       selectedForgeKey = list[0] ? ("eq_" + list[0].uid) : null;
     }
@@ -1221,7 +1244,7 @@ function closeRelicReveal() {
 
 function craftRecipe(recipeId) {
   if (forgeAnimating || relicRevealAnimating) return;
-  if (!canAddToBag("equip")) { showToast(`📦 背包已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}），請先整理背包再打造！`); return; }
+  if (!canAddToBag("equip")) { showToast("背包已滿，請先清理背包"); return; }
   const r = FORGE_RECIPES.find(x => x.id === recipeId); if (!r) return;
   if (state.gold < r.gold || Object.entries(r.mats).some(([k, v]) => getMatCount(k) < v)) return;
   state.gold -= r.gold; for (const [k, v] of Object.entries(r.mats)) consumeMat(k, v);
@@ -1267,7 +1290,7 @@ function craftRecipe(recipeId) {
     }
   }, 1680));
 }
-function closeForgeResult(tab = "craft") { document.getElementById("forge-anim-overlay").classList.add("hidden"); openForgeModal(tab); }
+function closeForgeResult(tab = "craft") { closeForgeAnimOverlay(); openForgeModal(tab); }
 
 /* =====================================================================
  *  18. INITIALIZATION & ASSET BINDING
@@ -1297,7 +1320,7 @@ function bindStaticAssets() {
   bind("lobby-warehouse-img", UI_ICONS.warehouse, FALLBACK_WAREHOUSE_SVG);
   bind("lobby-forge-img", UI_ICONS.forge, FALLBACK_FORGE_SVG);
   bind("lobby-merchant-img", UI_ICONS.merchant, FALLBACK_MERCHANT_SVG);
-  bind("hud-hero-img", UI_ICONS.heroStatic, null);
+  bind("hud-hero-img", "https://i.ibb.co/Q7WnwdXG/image.gif", UI_ICONS.heroStatic);
   bind("hud-bag-img", UI_ICONS.bag, FALLBACK_BAG_SVG);
   bind("hud-village-img", UI_ICONS.village, FALLBACK_VILLAGE_SVG);
 }
@@ -1397,8 +1420,29 @@ window.addEventListener("error", function(e) {
     ironIngot: 2,
     silverIngot: 3,
     goldIngot: 3,
-    bloodIngot: 4,
-    mithrilIngot: 5,
+    mithrilIngot: 4,
+    bloodIngot: 5,
+  };
+  function clampForgeLevel(baseLv = state.level) {
+    const effLv = Math.max(1, Math.min(MAX_PLAYER_LEVEL, Number(baseLv) || 1));
+    const lo = Math.max(1, effLv - 3), hi = Math.min(MAX_PLAYER_LEVEL, effLv + 3);
+    return Math.round(lo + Math.random() * (hi - lo));
+  }
+  window.clampForgeLevel = clampForgeLevel;
+  window.getForgeRarityWeights = function(circles = fCircles) {
+    const RANK = { copperIngot:1, ironIngot:2, silverIngot:3, goldIngot:4, mithrilIngot:5, bloodIngot:6 };
+    const avgRank = Math.max(0, Math.min(1, ((circles.reduce((a,c)=>a+(RANK[c.ingotId]||1),0)/Math.max(1,circles.length)) - 1) / 5));
+    const ANCHORS = [
+      {common:60,uncommon:30,rare:10,epic:0,legendary:0,ancient:0},
+      {common:35,uncommon:35,rare:20,epic:8,legendary:2,ancient:0},
+      {common:15,uncommon:30,rare:30,epic:18,legendary:7,ancient:0},
+      {common:5,uncommon:15,rare:35,epic:30,legendary:14,ancient:1},
+      {common:0,uncommon:5,rare:20,epic:35,legendary:32,ancient:8},
+      {common:0,uncommon:0,rare:5,epic:20,legendary:45,ancient:30}];
+    const pos = avgRank * 5, lo = Math.floor(pos), hi = Math.min(5, lo + 1), fr = pos - lo;
+    const weights = {};
+    for (const k of Object.keys(ANCHORS[0])) weights[k] = ANCHORS[lo][k] + (ANCHORS[hi][k] - ANCHORS[lo][k]) * fr;
+    return weights;
   };
   function rollForgeStageAndRarity() {
     let weightedStage = 0, totalCnt = 0, bloodCnt = 0, mithrilCnt = 0;
@@ -1416,60 +1460,45 @@ window.addEventListener("error", function(e) {
     const isFullHigh = (totalCnt >= 30) && (bloodCnt + mithrilCnt >= totalCnt * 0.75);
     if (isFullHigh && stage < 4) stage = 4;
 
-    // Rarity boosted by both ingot quality and quantity (32 high-tier ingots -> legendary+, ~2.5% ancient)
-    let rarity = "common";
-    if (isFullHigh) {
-      const peakRoll = Math.random();
-      if (totalCnt >= 32 && peakRoll < 0.025) rarity = "ancient";
-      else if (peakRoll < 0.01) rarity = "ancient";
-      else rarity = "legendary";
-    } else {
-      const rRarity = Math.random() * 0.72 + ((avgStage - 1) / 4) * 0.42 + qtyRatio * 0.38;
-      if (rRarity > 1.32) rarity = "ancient";
-      else if (rRarity > 1.02) rarity = "legendary";
-      else if (rRarity > 0.78) rarity = "epic";
-      else if (rRarity > 0.52) rarity = "rare";
-      else if (rRarity > 0.26) rarity = "uncommon";
-    }
-
-    // Internal itemLv mapped from material tier (not displayed in UI)
-    const baseLv = EQUIP_TIER_BASE_LV[stage] || 3;
-    const itemLv = Math.max(1, Math.round(baseLv + (rarity === "ancient" ? 2 : 0)));
-    const eq = createEquipmentItem(fSlot, itemLv, rarity);
+    const RANK = { copperIngot:1, ironIngot:2, silverIngot:3, goldIngot:4, mithrilIngot:5, bloodIngot:6 };
+    const avgRank = Math.max(0, Math.min(1, ((fCircles.reduce((a,c)=>a+(RANK[c.ingotId]||1),0)/Math.max(1,fCircles.length)) - 1) / 5));
+    const ANCHORS = [
+      {common:60,uncommon:30,rare:10,epic:0,legendary:0,ancient:0},
+      {common:35,uncommon:35,rare:20,epic:8,legendary:2,ancient:0},
+      {common:15,uncommon:30,rare:30,epic:18,legendary:7,ancient:0},
+      {common:5,uncommon:15,rare:35,epic:30,legendary:14,ancient:1},
+      {common:0,uncommon:5,rare:20,epic:35,legendary:32,ancient:8},
+      {common:0,uncommon:0,rare:5,epic:20,legendary:45,ancient:30}];
+    const pos = avgRank * 5, lo = Math.floor(pos), hi = Math.min(5, lo + 1), fr = pos - lo;
+    const weights = {}; let wsum = 0;
+    for (const k of Object.keys(ANCHORS[0])) { weights[k] = ANCHORS[lo][k] + (ANCHORS[hi][k] - ANCHORS[lo][k]) * fr; wsum += weights[k]; }
+    let roll = Math.random() * wsum, rarity = "common";
+    for (const k of ["ancient","legendary","epic","rare","uncommon","common"]) { if (roll < weights[k]) { rarity = k; break; } roll -= weights[k]; }
+    const itemLv = clampForgeLevel(state.level);
+    const eq = createEquipmentItem(fSlot, itemLv, rarity); eq.level = itemLv;
     // Higher quantity adds a slight refine bonus (0.90 .. 1.15)
     const refineFactor = 0.90 + qtyRatio * 0.20 + Math.random() * 0.12 + (rarity === "ancient" ? 0.12 : 0);
     if (eq.def) eq.def = Math.max(1, Math.round(eq.def * refineFactor));
     if (eq.atk) eq.atk = Math.max(1, Math.round(eq.atk * refineFactor));
     if (eq.hp)  eq.hp  = Math.max(1, Math.round(eq.hp * refineFactor));
     eq.stage = stage;
-    eq.reqLv = EQUIP_TIER_REQ_LV[stage] || 1;
+    eq.reqLv = eq.level;
     return eq;
   }
 
   window.forgePickIngot = function(ingotId) {
     const owned = state.ingots[ingotId] || 0;
-    if (owned <= 0) { showToast("此礦錠數量已為 0"); return; }
-    const total = totalForgeQty();
-    if (total >= 32) { showToast("已達鍛造上限 32/32"); return; }
-    const idx = fCircles.findIndex(x => x.ingotId === ingotId);
-    if (idx >= 0) {
-      fCircles[idx].qty++;
-    } else {
-      if (fCircles.length >= 4) { showToast("最多只能放入 4 種不同礦錠"); return; }
-      fCircles.push({ ingotId, qty: 1 });
-    }
-    state.ingots[ingotId] = owned - 1;
-    saveState();
-    openForgeModal("craft");
+    if (fCircles.length >= 4) { showToast("4 槽已滿"); return; }
+    if (owned < 4) { showToast("此礦錠不足 4 顆"); return; }
+    fCircles.push({ ingotId, qty: 4 });
+    state.ingots[ingotId] = owned - 4;
+    saveState(); openForgeModal("craft");
   };
   window.forgeRemoveCircle = function(idx) {
-    const c = fCircles[idx];
-    if (!c) return;
-    state.ingots[c.ingotId] = (state.ingots[c.ingotId] || 0) + 1;
-    c.qty -= 1;
-    if (c.qty <= 0) fCircles.splice(idx, 1);
-    saveState();
-    openForgeModal("craft");
+    const c = fCircles[idx]; if (!c) return;
+    state.ingots[c.ingotId] = (state.ingots[c.ingotId] || 0) + c.qty;
+    fCircles.splice(idx, 1);
+    saveState(); openForgeModal("craft");
   };
   window.forgeSelectSlot = function(slotId) {
     fSlot = slotId;
@@ -1481,23 +1510,21 @@ window.addEventListener("error", function(e) {
     ironIngot: 35,
     silverIngot: 80,
     goldIngot: 150,
-    bloodIngot: 320,
-    mithrilIngot: 650,
+    mithrilIngot: 320,
+    bloodIngot: 650,
   };
   function calcForgeGoldCost4C() {
-    return fCircles.reduce((sum, c) => sum + (FORGE_GOLD_PER_INGOT[c.id] || 15) * c.qty, 0);
+    return fCircles.reduce((sum, c) => sum + (FORGE_GOLD_PER_INGOT[c.ingotId] || 15) * c.qty, 0);
   }
   let forge4ClickState = null;
+  window.__forge4Reset = function() { forge4ClickState = null; };
 
   window.startForge4Circle = function() {
     if (forgeAnimating || relicRevealAnimating) return;
+    if (!canAddToBag("equip")) { showToast("背包已滿，請先清理背包"); return; }
     const total = totalForgeQty();
-    if (total < 6 || total > 32) {
-      showToast(`需投入 6～32 個礦錠（目前 ${total}/32）`);
-      return;
-    }
-    if (!canAddToBag("equip")) {
-      showToast(`背包已滿（${BAG_MAX_SLOTS}/${BAG_MAX_SLOTS}）`);
+    if (total !== 16 || fCircles.length !== 4) {
+      showToast(`需 4 槽皆滿共 16 顆礦錠（目前 ${total}/16）`);
       return;
     }
     const forgeGoldCost = calcForgeGoldCost4C();
@@ -1507,12 +1534,12 @@ window.addEventListener("error", function(e) {
     }
     state.gold -= forgeGoldCost;
     AudioEngine.playCoinCascade();
-    const successRate = calcForgeSuccessRate(total);
+    const successRate = 100;
     const succeeded = (Math.random() * 100) < successRate;
     const snapshot = fCircles.map(x => Object.assign({}, x));
     const eq = succeeded ? rollForgeStageAndRarity() : null;
     const slotLabel = ITEM_TYPES[fSlot] || fSlot;
-    const firstIngotId = fCircles[0]?.id || "ironIngot";
+    const firstIngotId = fCircles[0]?.ingotId || "ironIngot";
 
     // Clear circles after consuming
     fCircles = [];
@@ -1580,6 +1607,10 @@ window.addEventListener("error", function(e) {
         if (!ov) { forge4ClickState = null; return; }
         if (stObj.succeeded && stObj.eq) {
           const eq = stObj.eq;
+          const lockedLv = Math.max(1, Math.min(MAX_PLAYER_LEVEL, Math.min(state.level + 3, Math.max(state.level - 3, Number(eq.level) || state.level))));
+          eq.level = lockedLv;
+          eq.reqLv = lockedLv;
+          console.log("[forge] state.level=" + state.level + " lockedLv=" + lockedLv + " rarity=" + eq.rarity);
           eq.isNew = true;
           state.bagEquip.push(eq);
           state.unreadBag = (state.unreadBag || 0) + 1;
@@ -1606,8 +1637,7 @@ window.addEventListener("error", function(e) {
           ov.innerHTML = `${embers}<div class="bs-showcase-card" style="--bs-accent:${rCol};--bs-glow:${rCol}88;">
             <span class="bs-rivet tl"></span><span class="bs-rivet tr"></span>
             <span class="bs-rivet bl"></span><span class="bs-rivet br"></span>
-            <div class="bs-badge">🔥 淬火完成・名匠打造</div>
-            <div class="bs-title">鍛造成功</div>
+            <div class="bs-badge" style="color:${rCol};border-color:${rCol};">🔥 ${forgeBadgeText(eq.rarity)}</div>
             <div class="bs-anvil-stage">
               <div class="bs-heat-glow"></div>
               <div class="bs-item-float">${renderEquipSVG(eq, 108)}</div>
@@ -1698,7 +1728,8 @@ window.addEventListener("error", function(e) {
 
     if (tab === "salvage") {
       const equippedUids = new Set(Object.values(state.equipped || {}).filter(Boolean).map(x => x.uid));
-      const list = [...(state.bagEquip || []), ...(state.warehouseEquip || [])].filter(eq => !equippedUids.has(eq.uid));
+      const list = [...(state.bagEquip || [])].filter(eq => !equippedUids.has(eq.uid));
+      const salvageNote = `背包可拆解：${list.length} 件（倉庫裝備不列入）`;
       if (!selectedForgeKey || !list.some(x => "eq_" + x.uid === selectedForgeKey)) {
         selectedForgeKey = list[0] ? ("eq_" + list[0].uid) : null;
       }
@@ -1726,7 +1757,7 @@ window.addEventListener("error", function(e) {
         </div>`;
       }
       showModal("鍛造台・裝備拆解", `
-        <div style="font-size:11.5px;color:#e6cfa8;line-height:1.5;">• 僅列出未穿戴裝備，拆解不受使用等級限制。<br/>• <b>稀有度</b>越高，拆解出的礦錠越稀有；<b>階級</b>越高數量越多。</div>
+        <div style="font-size:11.5px;color:#e6cfa8;line-height:1.5;">• ${salvageNote}，僅列出未穿戴裝備，拆解不受使用等級限制。<br/>• <b>稀有度</b>越高，拆解出的礦錠越稀有；<b>階級</b>越高數量越多。</div>
         <div class="inv-grid">${gridHtml}</div>
         <div class="inv-detail-panel">${detailHtml}</div>
       `, tabsHtml, null, "forge-themed", getForgeBgSvg());
@@ -1778,11 +1809,11 @@ window.addEventListener("error", function(e) {
         const c = fCircles[i];
         if (!c) return `<div class="forge-circle"></div>`;
         const m = INGOT_META[c.ingotId] || INGOT_META.copperIngot;
-        return `<button type="button" class="forge-circle filled" style="border-color:${m.color};" onclick="forgeRemoveCircle(${i})" title="點擊減少 1 並退回">
+        return `<button type="button" class="forge-circle filled" style="border-color:${m.color};" onclick="forgeRemoveCircle(${i})" title="點擊整組退回 4 顆">
           <div class="forge-circle-img-box">${renderIngotSVG(c.ingotId, 60)}</div>
           <span class="forge-circle-name" style="color:${m.color};">${m.name}</span>
           <span class="forge-circle-qty">${c.qty}</span>
-          <span class="forge-circle-rm">-1</span>
+          <span class="forge-circle-rm">-4</span>
         </button>`;
       }).join("")}</div>
     </div>`;
@@ -1790,20 +1821,16 @@ window.addEventListener("error", function(e) {
     const total = totalForgeQty();
     const rate = calcForgeSuccessRate(total);
     const btnTier = calcForgeMinRarityTier();
-    const canForge = total >= 6 && total <= 32;
+    const canForge = total === 16 && fCircles.length === 4;
 
     showModal("鍛造台・自由打造", `
       ${slotBar}
-      <div class="inv-section-lbl"><span>選擇礦錠（點選即扣 1 放入圓圈）</span><span>最多 4 種</span></div>
+      <div class="inv-section-lbl"><span>選擇礦錠（點選以 4 顆填入一槽）</span><span>共 4 槽</span></div>
       ${matGrid}
       ${circlesHtml}
-      <div class="forge-counter-row">
-        <span>投入總數：<b>${total}/32</b></span>
-        <span>${total < 6 ? "至少需 6 顆才可打造" : "可開始打造"}</span>
-      </div>
+      <div class="forge-counter-row"><span><b>${total}/16</b></span></div>
       <button type="button" class="forge-submit-btn tier-${btnTier}" ${canForge?"":"disabled"} onclick="startForge4Circle()">
-        <span>🔨 開始打造</span>
-        <span>成功率 ${rate}%</span>
+        <span>開始打造</span>
       </button>
     `, tabsHtml, null, "forge-themed", getForgeBgSvg());
   };
@@ -2083,3 +2110,67 @@ window.addEventListener("error", function(e) {
   }, true);
 })();
 
+
+/* ===== Boss test interface (temporary loadout, snapshot restore) ===== */
+const BOSS_TEST_LIST = [
+  { depth: 99,  name: "裂岩巨像" }, { depth: 199, name: "熔鐵看守者" },
+  { depth: 299, name: "掘墓織網者" }, { depth: 399, name: "血咒審判官" },
+  { depth: 499, name: "鏡像核心體" }, { depth: 599, name: "深淵吞噬獸" },
+  { depth: 699, name: "雷鳴古龍骸" }, { depth: 799, name: "無盡守門人" },
+];
+let bossTestSnapshot = null;
+function openBossTestModal() {
+  const rows = BOSS_TEST_LIST.map((b, i) =>
+    `<button class="btn-secondary" style="width:100%;margin:4px 0;text-align:left;" onclick="startBossTest(${i})">👑 ${b.depth}m ${b.name}（暫時同階配裝）</button>`).join("");
+  showModal("Boss 測試", `<div style="font-size:11.5px;color:#e6cfa8;line-height:1.5;">進入測試戰會暫時套用同階等級與配裝，結束後完整還原，不寫入存檔。</div>${rows}`, "", null);
+}
+function startBossTest(idx) {
+  const entry = BOSS_TEST_LIST[idx]; if (!entry) return;
+  const floorIdx = Math.floor(entry.depth / 100);
+  bossTestSnapshot = JSON.parse(JSON.stringify({
+    level: state.level, exp: state.exp, hp: state.hp, maxHp: state.maxHp,
+    equipped: state.equipped, gold: state.gold, maxDepth: state.maxDepth,
+    floorProgress: state.floorProgress, bagEquip: state.bagEquip,
+  }));
+  window.__bossTestActive = true;
+  const lv = Math.min(50, 8 + floorIdx * 6);
+  state.level = lv;
+  const rarity = floorIdx >= 4 ? "legendary" : "epic";
+  for (const slot of ["weapon", "helmet", "armor", "gloves", "pants", "boots", "ring1", "ring2"]) {
+    state.equipped[slot] = createEquipmentItem(slot === "ring1" || slot === "ring2" ? "ring" : slot, lv, rarity);
+  }
+  state.hp = getHeroStats().maxHp; state.maxHp = state.hp;
+  closeModal(true);
+  // Bypass floor-unlock: temporarily mark progress (restored after, never saved).
+  for (let i = 0; i < floorIdx; i++) state.floorProgress[i] = 100;
+  enterFloor(floorIdx);
+  setTimeout(() => {
+    const wb = spawnGateBossBoard(floorIdx);
+    if (wb && floorIdx > 2) { wb.name = entry.name; renderBossOverlay(); showBossIntro(entry.name, wb.lv); }
+    updateHUD();
+  }, 2150);
+}
+window.endBossTest = function() {
+  if (!bossTestSnapshot) { window.__bossTestActive = false; return; }
+  const snap = bossTestSnapshot; bossTestSnapshot = null;
+  state.level = snap.level; state.exp = snap.exp; state.hp = snap.hp; state.maxHp = snap.maxHp;
+  state.equipped = snap.equipped; state.gold = snap.gold; state.maxDepth = snap.maxDepth;
+  state.floorProgress = snap.floorProgress; state.bagEquip = snap.bagEquip;
+  window.__bossTestActive = false;
+  window.__bossTestJustEnded = true;
+  saveState();
+  if (typeof updateHUD === "function") updateHUD();
+};
+(function injectBossTestEntry() {
+  const add = () => {
+    const actions = document.querySelector(".lobby-actions");
+    if (!actions || document.getElementById("boss-test-btn")) return;
+    const btn = document.createElement("button");
+    btn.id = "boss-test-btn"; btn.className = "btn-secondary";
+    btn.textContent = "🧪 Boss 測試";
+    btn.onclick = () => openBossTestModal();
+    actions.appendChild(btn);
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", add);
+  else add();
+})();

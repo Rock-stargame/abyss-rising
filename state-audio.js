@@ -1,3 +1,4 @@
+const MAX_PLAYER_LEVEL = 60;
 "use strict";
 
 /* =====================================================================
@@ -110,7 +111,7 @@ const INGOT_IMAGES = {
 };
 
 const UI_ICONS = {
-  heroWalk:   "https://i.ibb.co/dJsry12p/ezgif-com-apng-maker.png",
+  heroWalk:   "https://i.ibb.co/Hfb0rdg3/image.png",
   heroStatic: "https://i.ibb.co/Y4kggR0g/image.png",
   bag:        "https://i.ibb.co/RG9trKSV/image.png",
   forge:      "https://i.ibb.co/Ps2ncC1X/image.png",
@@ -131,8 +132,8 @@ const ORES = {
   iron:    { id: "iron",    name: "鐵礦", rarity: "uncommon",  value: 10, mat: "metal",   img: ORE_IMAGES.iron },
   silver:  { id: "silver",  name: "銀礦", rarity: "rare",      value: 18, mat: "metal",   img: ORE_IMAGES.silver },
   gold:    { id: "gold",    name: "金礦", rarity: "rare",      value: 28, mat: "metal",   img: ORE_IMAGES.gold },
-  blood:   { id: "blood",   name: "血礦", rarity: "epic",      value: 38, mat: "crystal", img: ORE_IMAGES.blood },
-  mithril: { id: "mithril", name: "秘銀", rarity: "epic",      value: 52, mat: "metal",   img: ORE_IMAGES.mithril },
+  blood:   { id: "blood",   name: "血礦", rarity: "ancient", value: 90, mat: "crystal", img: ORE_IMAGES.blood },
+  mithril: { id: "mithril", name: "秘銀", rarity: "legendary",      value: 52, mat: "metal",   img: ORE_IMAGES.mithril },
   diamond: { id: "diamond", name: "鑽石", rarity: "legendary", value: 90, mat: "crystal", img: ORE_IMAGES.diamond },
 };
 
@@ -141,8 +142,8 @@ const INGOTS = {
   ironIngot:    { id: "ironIngot",    name: "鐵錠",   value: 36,  color: "#94a3b8", req: { iron: 2, copper: 1 } },
   silverIngot:  { id: "silverIngot",  name: "銀錠",   value: 62,  color: "#e2e8f0", req: { silver: 2, iron: 1 } },
   goldIngot:    { id: "goldIngot",    name: "金錠",   value: 95,  color: "#facc15", req: { gold: 3 } },
-  bloodIngot:   { id: "bloodIngot",   name: "血鋼錠", value: 110, color: "#e11d48", req: { blood: 4, diamond: 2 } },
-  mithrilIngot: { id: "mithrilIngot", name: "秘銀錠", value: 245, color: "#67e8f9", req: { mithril: 3, diamond: 1 } },
+  mithrilIngot: { id: "mithrilIngot", name: "秘銀錠", value: 110, color: "#67e8f9", req: { mithril: 3, diamond: 1 } },
+  bloodIngot:   { id: "bloodIngot",   name: "血鋼錠", value: 245, color: "#e11d48", req: { blood: 4, diamond: 2 } },
 };
 
 const POTIONS = {
@@ -328,6 +329,7 @@ const EQUIP_TIER_REQ_LV = { 1: 1, 2: 11, 3: 21, 4: 31, 5: 41 };
 const EQUIP_TIER_BASE_LV = { 1: 5, 2: 15, 3: 25, 4: 35, 5: 45 };
 const EQUIP_RARITY_REQ_OFFSET = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 5, ancient: 7 };
 function getEquipTierReqLv(eqOrTier) {
+  if (eqOrTier && typeof eqOrTier === "object" && Number(eqOrTier.reqLv) > 0) return Math.max(1, Math.min(50, Math.round(eqOrTier.reqLv)));
   const tier = typeof eqOrTier === "number" ? eqOrTier : (eqOrTier?.stage || getEquipTierForLevel(eqOrTier?.level || 1));
   const base = EQUIP_TIER_REQ_LV[Math.max(1, Math.min(5, tier))] || 1;
   if (typeof eqOrTier === "number" || !eqOrTier) return base;
@@ -386,17 +388,17 @@ function isDungeonBossFloor(tier = dungeonTier, floor = dungeonFloor) {
   return bf.includes(floor);
 }
 
-const FLOOR_4_ORE_WEIGHTS = { iron: 14, silver: 14, gold: 16, blood: 16, mithril: 26, diamond: 14 };
+const FLOOR_4_ORE_WEIGHTS = { iron: 14, silver: 14, gold: 16, mithril: 20, diamond: 16, blood: 10 };
 const FLOOR_THEMES = [
   { idx: 0, startDepth: 0,   name: "地表淺層", themeClass: "theme-0", bannerTitle: "0M 地表淺層", bannerSub: "礦脈 Lv.1～2・怪 Lv.1～2", veinLv: [1,1,2], monsterLv: [1,2], hpScale: 1.00, atkScale: 1.00, oreWeights: { dirt: 34, stone: 34, copper: 26, iron: 6 }, monsterRate: 0.12, specialRate: 0.16, monsters: ["slime","bat"], miniBoss: "mineBehemoth" },
   { idx: 1, startDepth: 100, name: "銅鐵礦道", themeClass: "theme-1", bannerTitle: "100M 銅鐵礦道", bannerSub: "礦脈 Lv.1～3・怪 Lv.3～4", veinLv: [1,2,2,3], monsterLv: [3,4], hpScale: 1.06, atkScale: 1.04, oreWeights: { dirt: 16, stone: 28, copper: 28, iron: 16, silver: 8, gold: 4 }, monsterRate: 0.144, specialRate: 0.16, monsters: ["slime","goblin","beetle","speedImp"], miniBoss: "copperGolem" },
-  { idx: 2, startDepth: 200, name: "赤血深窟", themeClass: "theme-2", bannerTitle: "200M 赤血深窟", bannerSub: "礦脈 Lv.2～4・怪 Lv.5～7", veinLv: [2,3,3,4], monsterLv: [5,7], hpScale: 1.18, atkScale: 1.12, oreWeights: { stone: 24, copper: 18, iron: 24, silver: 12, gold: 10, blood: 9, mithril: 3 }, monsterRate: 0.168, specialRate: 0.17, monsters: ["goblin","beetle","wraith","speedImp","ironGuard","pyroMage"], miniBoss: "bloodLord" },
-  { idx: 3, startDepth: 300, name: "秘銀晶層", themeClass: "theme-3", bannerTitle: "300M 秘銀晶層", bannerSub: "礦脈 Lv.3～5・怪 Lv.10～13", veinLv: [3,3,4,4,5], monsterLv: [10,13], hpScale: 1.32, atkScale: 1.24, oreWeights: { stone: 14, iron: 22, silver: 16, gold: 14, blood: 14, mithril: 14, diamond: 6 }, monsterRate: 0.18, specialRate: 0.18, monsters: ["beetle","wraith","golem","ironGuard","arcMage","hexWitch"], miniBoss: "mithrilSentinel" },
+  { idx: 2, startDepth: 200, name: "赤血深窟", themeClass: "theme-2", bannerTitle: "200M 赤血深窟", bannerSub: "礦脈 Lv.2～4・怪 Lv.5～7", veinLv: [2,3,3,4], monsterLv: [5,7], hpScale: 1.18, atkScale: 1.12, oreWeights: { stone: 24, copper: 18, iron: 24, silver: 12, gold: 10, mithril: 9, blood: 3 }, monsterRate: 0.168, specialRate: 0.17, monsters: ["goblin","beetle","wraith","speedImp","ironGuard","pyroMage"], miniBoss: "bloodLord" },
+  { idx: 3, startDepth: 300, name: "秘銀晶層", themeClass: "theme-3", bannerTitle: "300M 秘銀晶層", bannerSub: "礦脈 Lv.3～5・怪 Lv.10～13", veinLv: [3,3,4,4,5], monsterLv: [10,13], hpScale: 1.32, atkScale: 1.24, oreWeights: { stone: 14, iron: 22, silver: 16, gold: 14, mithril: 14, diamond: 12, blood: 8 }, monsterRate: 0.18, specialRate: 0.18, monsters: ["beetle","wraith","golem","ironGuard","arcMage","hexWitch"], miniBoss: "mithrilSentinel" },
   { idx: 4, startDepth: 400, name: "深淵聖核", themeClass: "theme-4", bannerTitle: "400M 深淵聖核", bannerSub: "礦脈 Lv.4～5・怪 Lv.17～22", veinLv: [4,4,5,5], monsterLv: [17,22], hpScale: 1.52, atkScale: 1.38, oreWeights: FLOOR_4_ORE_WEIGHTS, monsterRate: 0.204, specialRate: 0.19, monsters: ["wraith","golem","pyroMage","hexWitch","frostWitch"], miniBoss: "abyssWarden" },
-  { idx: 5, startDepth: 500, name: "燼火熔層", themeClass: "theme-5", bannerTitle: "500M 燼火熔層", bannerSub: "礦脈 Lv.4～5・怪 Lv.28～31", veinLv: [4,4,5,5], monsterLv: [28,31], hpScale: 1.78, atkScale: 1.56, oreWeights: FLOOR_4_ORE_WEIGHTS, monsterRate: 0.21, specialRate: 0.19, monsters: ["emberGolem","wraith","golem"], miniBoss: "emberColossus" },
-  { idx: 6, startDepth: 600, name: "冥淵凍域", themeClass: "theme-6", bannerTitle: "600M 冥淵凍域", bannerSub: "礦脈 Lv.4～5・怪 Lv.35～39", veinLv: [4,4,5,5], monsterLv: [35,39], hpScale: 2.38, atkScale: 2.02, oreWeights: FLOOR_4_ORE_WEIGHTS, monsterRate: 0.215, specialRate: 0.19, monsters: ["frostWraith","emberGolem"], miniBoss: "frostScythe" },
-  { idx: 7, startDepth: 700, name: "虛空星廊", themeClass: "theme-7", bannerTitle: "700M 虛空星廊", bannerSub: "礦脈 Lv.4～5・怪 Lv.43～47", veinLv: [4,4,5,5], monsterLv: [43,47], hpScale: 2.95, atkScale: 2.42, oreWeights: FLOOR_4_ORE_WEIGHTS, monsterRate: 0.22, specialRate: 0.19, monsters: ["voidHunter","frostWraith"], miniBoss: "voidArchon" },
-  { idx: 8, startDepth: 800, name: "混沌終焉", themeClass: "theme-8", bannerTitle: "800M 混沌終焉", bannerSub: "礦脈 Lv.4～5・怪 Lv.52～58", veinLv: [4,4,5,5], monsterLv: [52,58], hpScale: 3.65, atkScale: 2.90, oreWeights: FLOOR_4_ORE_WEIGHTS, monsterRate: 0.225, specialRate: 0.19, monsters: ["chaosFiend","voidHunter"], miniBoss: "chaosOverlord" },
+  { idx: 5, startDepth: 500, name: "燼火熔層", themeClass: "theme-5", bannerTitle: "500M 燼火熔層", bannerSub: "礦脈 Lv.4～5・怪 Lv.28～31", veinLv: [4,4,5,5], monsterLv: [28,31], hpScale: 1.78, atkScale: 1.56, oreWeights: { iron: 12, silver: 12, gold: 16, mithril: 18, diamond: 18, blood: 12 }, monsterRate: 0.21, specialRate: 0.19, monsters: ["emberGolem","wraith","golem"], miniBoss: "emberColossus" },
+  { idx: 6, startDepth: 600, name: "冥淵凍域", themeClass: "theme-6", bannerTitle: "600M 冥淵凍域", bannerSub: "礦脈 Lv.4～5・怪 Lv.35～39", veinLv: [4,4,5,5], monsterLv: [35,39], hpScale: 2.38, atkScale: 2.02, oreWeights: { iron: 10, silver: 10, gold: 16, mithril: 16, diamond: 20, blood: 14 }, monsterRate: 0.215, specialRate: 0.19, monsters: ["frostWraith","emberGolem"], miniBoss: "frostScythe" },
+  { idx: 7, startDepth: 700, name: "虛空星廊", themeClass: "theme-7", bannerTitle: "700M 虛空星廊", bannerSub: "礦脈 Lv.4～5・怪 Lv.43～47", veinLv: [4,4,5,5], monsterLv: [43,47], hpScale: 2.95, atkScale: 2.42, oreWeights: { iron: 8, silver: 8, gold: 14, mithril: 14, diamond: 22, blood: 16 }, monsterRate: 0.22, specialRate: 0.19, monsters: ["voidHunter","frostWraith"], miniBoss: "voidArchon" },
+  { idx: 8, startDepth: 800, name: "混沌終焉", themeClass: "theme-8", bannerTitle: "800M 混沌終焉", bannerSub: "礦脈 Lv.4～5・怪 Lv.52～58", veinLv: [4,4,5,5], monsterLv: [52,58], hpScale: 3.65, atkScale: 2.90, oreWeights: { iron: 6, silver: 6, gold: 12, mithril: 12, diamond: 24, blood: 18 }, monsterRate: 0.225, specialRate: 0.19, monsters: ["chaosFiend","voidHunter"], miniBoss: "chaosOverlord" },
 ];
 
 const MONSTERS = {
@@ -505,7 +507,7 @@ function defaultState() {
 
 let state = defaultState();
 
-function saveState() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {} }
+function saveState() { if (typeof window !== "undefined" && window.__bossTestActive) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {} }
 function migrateEquipItem(eq) {
   if (!eq) return null;
   if (eq.slot === "ring1" || eq.slot === "ring2") eq.slot = "ring";

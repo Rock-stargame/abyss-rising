@@ -103,6 +103,7 @@ function renderMonsterSVG(id, tier = "normal", isMiniBoss = false) {
     return `<svg viewBox="0 0 72 72"><path d="M16 20 L22 6 L31 16 L36 3 L41 16 L50 6 L56 20 Z" fill="#facc15" stroke="#78350f" stroke-width="2.5"/><ellipse cx="36" cy="42" rx="26" ry="22" fill="${mb.color}" stroke="#1f0b10" stroke-width="3"/><ellipse cx="26" cy="40" rx="5.5" ry="6.5" fill="#18070d"/><circle cx="26" cy="40" r="2.8" fill="#fef08a"/><ellipse cx="46" cy="40" rx="5.5" ry="6.5" fill="#18070d"/><circle cx="46" cy="40" r="2.8" fill="#fef08a"/><path d="M24 53 Q36 47 48 53 L44 59 Q36 55 28 59 Z" fill="#fff"/></svg>`;
   }
   const m = MONSTERS[id] || MONSTERS.slime, col = tint || m.color;
+  if (id === "spiderling") return `<img src="https://i.ibb.co/sdJ8nwJX/image.png" alt="小蜘蛛" style="width:100%;height:100%;object-fit:contain;pointer-events:none;" draggable="false" />`;
   switch (id) {
     case "slime": return `<svg viewBox="0 0 64 64"><path d="M12 46 Q10 16 32 16 Q54 16 52 46 Q48 54 32 54 Q16 54 12 46 Z" fill="${col}" stroke="#142914" stroke-width="3"/><circle cx="24" cy="39" r="4" fill="#111"/><circle cx="40" cy="39" r="4" fill="#111"/></svg>`;
     case "bat": return `<svg viewBox="0 0 64 64"><path d="M4 22 Q16 14 26 28 L38 28 Q48 14 60 22 Q54 38 44 38 L38 46 L26 46 L20 38 Q10 38 4 22 Z" fill="${col}" stroke="#1e1033" stroke-width="2.5"/><circle cx="27" cy="34" r="3" fill="#fde047"/><circle cx="37" cy="34" r="3" fill="#fde047"/></svg>`;
@@ -206,9 +207,10 @@ function showLvUpVfx(newLv, hpGain, atkGain, unlockedSkills) {
 }
 
 function gainExp(amt) {
+  if (state.level >= MAX_PLAYER_LEVEL) { state.level = MAX_PLAYER_LEVEL; state.exp = 0; return; }
   state.exp += Math.round(amt);
   let leveled = false, hpG = 0, atkG = 0, unlocked = false;
-  while (state.exp >= state.expNeed) {
+  while (state.level < MAX_PLAYER_LEVEL && state.exp >= state.expNeed) {
     state.exp -= state.expNeed; state.level++;
 
     state.expNeed = calcExpNeed(state.level);
@@ -268,6 +270,7 @@ function getRelicRepairCost(itemLevel) {
   return { gold: 480 + itemLevel * 22, mats: { mithrilIngot: 4, bloodIngot: 3, goldIngot: 2 } };
 }
 function createEquipmentItem(rawSlot, itemLevel, rarity, customName = null, bonusMult = 1.0) {
+  itemLevel = Math.max(1, Math.min(MAX_PLAYER_LEVEL, Math.round(Number(itemLevel) || 1)));
   const type = slotToType(rawSlot), r = RARITIES[rarity] || RARITIES.common;
   const tier = getEquipTierForLevel(itemLevel);
   const tierMult = [0, 1.0, 1.38, 1.85, 2.45, 3.20][tier] || 1.0;
@@ -436,6 +439,7 @@ const GATE_BOSSES = {
   90:  { depth: 90,  floorIdx: 0, name: "裂岩巨像",   w: 3, h: 3, cssClass: "gate-boss-90",  skill: "slam",   skillName: "碎地重錘", img: "https://i.ibb.co/rKQkqfvc/image.png" },
   190: { depth: 190, floorIdx: 1, name: "熔鐵看守者", w: 3, h: 3, cssClass: "gate-boss-190", skill: "charge", skillName: "火焰衝鋒", img: "https://i.ibb.co/wr25HL3c/image.png" },
   290: { depth: 290, floorIdx: 2, name: "掘墓織網者", w: 2, h: 2, cssClass: "gate-boss-290", skill: "web",    skillName: "蛛網纏繞", img: "https://i.ibb.co/b5kqdLTr/image.png" },
+  390: { depth: 390, floorIdx: 3, name: "血咒審判官", w: 2, h: 2, cssClass: "gate-boss-390", skill: "curse",  skillName: "血咒審判", img: "https://i.ibb.co/Lz48Pfj6/ezgif-com-apng-maker.png", skillImg: "https://i.ibb.co/ycnpyqtc/image.png" },
 };
 const gateBossImgReady = {};
 function preloadGateBossImages() {
@@ -446,6 +450,7 @@ function preloadGateBossImages() {
     im.onload = () => { gateBossImgReady[gate.depth] = true; renderBossOverlay(); };
     im.onerror = () => { gateBossImgReady[gate.depth] = false; };
     im.src = gate.img;
+    if (gate.skillImg) { const si = new Image(); si.src = gate.skillImg; }
   }
 }
 preloadGateBossImages();
@@ -542,7 +547,7 @@ function showBossIntro(name, lv) {
   document.querySelectorAll(".boss-intro").forEach(el => el.remove());
   const el = document.createElement("div");
   el.className = "boss-intro";
-  el.innerHTML = `<div class="boss-intro-name">${name}</div><div class="boss-intro-lv">Lv.${lv}</div>`;
+  el.innerHTML = `<div class="boss-intro-name">${name}</div>`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 1050);
 }
@@ -563,7 +568,6 @@ function spawnGateBossBoard(floorIdx) {
     grid[br + dr][bc + dc] = { type: "monster", isBossPart: true, anchorRow: br, anchorCol: bc, id: wb.id };
   }
   applyFloorThemeClass(); renderMineGrid(true); updateHUD(); saveState();
-  showFloorBanner(`⚠️ ${milestoneDepth}M ${wb.gateBossDepth ? "守門 BOSS" : "世界級 BOSS"}`, `${wb.w}×${wb.h}「${wb.name}」・擊敗後推進至 ${(floorIdx + 1) * 100}m 並開放傳送點！`);
   setTicker(`👑 抵達 ${milestoneDepth}m 守門層！擊敗 ${wb.w}×${wb.h}「${wb.name}」後即可推進至 ${(floorIdx + 1) * 100}m 並開放該層傳送點。`);
   showBossIntro(wb.name, wb.lv);
   syncCombatBgm();
@@ -802,13 +806,17 @@ function renderBossOverlay() {
     </div>`;
   }
   const _gate = anc.t.gateBossDepth ? GATE_BOSSES[anc.t.gateBossDepth] : null;
+  if (_gate && anc.t.hp > 0 && anc.t.hp < anc.t.maxHp * 0.5 && anc.t.gatePhase !== 2) {
+    anc.t.gatePhase = 2; anc.t.atk = Math.round(anc.t.atk * 1.3);
+    setTicker(`🩸「${anc.t.name}」進入 Phase 2，攻擊力提升！`); document.body.classList.add("phase2-flash"); setTimeout(() => document.body.classList.remove("phase2-flash"), 600);
+  }
   const _sizeCls = `boss-${_bwTiles}x${_bhTiles}`;
   const _artHtml = _gate
-    ? `<div class="gate-boss-art boss-tier-gate ${_sizeCls} ${_gate.cssClass} ${gateBossImgReady[_gate.depth] ? "has-img" : ""}" aria-hidden="true"><span class="gate-boss-core"></span><img class="gate-boss-img" src="${_gate.img}" alt="" draggable="false" onload="this.parentElement.classList.add('has-img')" onerror="this.remove()" /></div>`
+    ? `<div class="gate-boss-art boss-tier-gate ${_sizeCls} ${_gate.cssClass} ${gateBossImgReady[_gate.depth] ? "has-img" : ""}" aria-hidden="true"><span class="gate-boss-core"></span><img class="gate-boss-img" src="${(anc.t.isCastingSkill && _gate.skillImg) ? _gate.skillImg : _gate.img}" alt="" draggable="false" onload="this.parentElement.classList.add('has-img')" onerror="this.remove()" /></div>`
     : anc.t.isBig2x2
     ? `<div class="monster-wrap" style="width:86%;height:86%;">${renderMonsterSVG(anc.t.monsterId, anc.t.tier, !!anc.t.isMiniBoss)}</div>`
     : renderBossSVG();
-  return `${targetHtml}<div id="boss-dom-${anc.t.id}" class="boss-entity ${_gate ? "boss-tier-gate" : "boss-tier-world"} ${_sizeCls} ${isTgt ? "is-targeted" : ""} ${anc.t.leapTelegraphed ? "is-leap-crouch" : ""}" style="left:${rc.x}px;top:${rc.y}px;width:${bw}px;height:${bh}px;">
+  return `${targetHtml}<div id="boss-dom-${anc.t.id}" class="boss-entity ${_gate ? "boss-tier-gate" : "boss-tier-world"} ${_sizeCls} ${isTgt ? "is-targeted" : ""} ${anc.t.leapTelegraphed ? "is-leap-crouch" : ""} ${anc.t.gatePhase === 2 ? "is-phase2 boss-phase-2" : ""}" style="left:${rc.x}px;top:${rc.y}px;width:${bw}px;height:${bh}px;">
     ${anc.t.skillTelegraphed ? `<div class="boss-charge-ring"></div>` : anc.t.leapTelegraphed ? `<div class="boss-charge-ring leap"></div>` : ""}${_artHtml}
     <div class="tile-hp-bar" style="height:6px;bottom:6px;left:8px;right:8px;"><div class="tile-hp-fill boss" style="width:${pct}%"></div></div>
     <div class="tile-atk-bar" style="bottom:2px;left:10px;right:10px;height:2.5px;"><div class="tile-atk-fill ${barCls}" id="atkbar-${anc.t.id}" style="width:${atkPct}%"></div></div>
@@ -968,6 +976,8 @@ function spawnSpellToCameraFx(kind, r, c) {
 }
 
 function clearPlayerDebuffs() {
+  if (typeof clearGroundFlames === 'function') clearGroundFlames();
+  if (typeof clearScarletMark === 'function') clearScarletMark();
   playerBurnMs = 0; playerBurnTick = 0;
   if (typeof playerBurnDmg !== "undefined") playerBurnDmg = 0;
   if (typeof clearWebSeal === "function") clearWebSeal();
@@ -994,7 +1004,7 @@ function applyPlayerStun(ms = BOSS_LEAP_STUN_MS) {
   showToast(`💫 你被擊暈了 ${(ms / 1000).toFixed(0)} 秒！`);
 }
 
-function updateStunUI() {
+function updateStunUI() { return; // stun overlay removed
   const ov = document.getElementById("stun-overlay");
   const mf = document.getElementById("mine-frame");
   const hb = document.getElementById("hud-hero-btn");
@@ -1338,7 +1348,7 @@ function buildTileInnerHTML(t) {
     const pillar = (isAncient || isKey) ? `<div class="ancient-light-pillar ${isKey ? "key" : ""}"></div><div class="ancient-aura-ring"></div><div class="ancient-mote" style="left:24%;bottom:22%;--mx:-7px;--mdur:1.6s;--mdelay:0s;"></div><div class="ancient-mote" style="left:70%;bottom:26%;--mx:8px;--mdur:1.8s;--mdelay:0.7s;"></div>` : "";
     return `${pillar}<div class="loot-rarity-glow ${t.rarity || "common"}"></div><div class="loot-bob${t.lootKind === "pet" ? " is-static" : ""}">${icon}</div>${t.qty && t.qty > 1 ? `<div class="loot-qty">×${t.qty}</div>` : ""}${isKey ? `<div class="chest-badge ready" style="top:-3px;">🔑鑰匙</div>` : ""}${t.lootKind === "pet" ? `<div class="chest-badge pet-drop-badge" style="top:-3px;">🐾寵物</div>` : ""}`;
   }
-  if (t.type === "cocoon") return `<div class="gate-cocoon" aria-hidden="true"><span class="gate-cocoon-core"></span></div><div class="chest-badge pet-drop-badge" style="top:-3px;">🕸️繭</div>`;
+  if (t.type === "cocoon") return `<img class="gate-cocoon-img ${t.hatching ? "cocoon-fade" : ""}" src="${t.hatching ? "https://i.ibb.co/7JwbnZB3/image.png" : "https://i.ibb.co/9979kCZH/image.png"}" alt="蜘蛛繭" draggable="false" />`;
   if (t.type === "dynamite") return `<div class="${t.armed ? "dyn-armed" : ""}" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;">${renderDynamiteSVG()}</div>`;
   if (t.type === "portal") {
     if (t.kind === "enter") {
@@ -1748,7 +1758,7 @@ function playChestBurstTopmostOverlay(originX, originY, items, rewardObj, chestT
  * ===================================================================== */
 function spawnFloatText(r, c, text, cls = "dmg", dx = 0, dy = 0) {
   const fx = document.getElementById("fx-layer"); if (!fx) return;
-  const rc = getCellRect(r, c), el = document.createElement("div"); el.className = "float-txt " + cls; el.textContent = text;
+  const rc = getCellRect(r, c), el = document.createElement("div"); el.className = "float-txt " + cls; if (text.startsWith("<svg")) el.innerHTML = text; else el.textContent = text;
   el.style.left = Math.max(26, Math.min(cellSize * COLS + cellGap * (COLS - 1) - 26, rc.x + rc.w / 2 + dx)) + "px";
   el.style.top = Math.max(12, rc.y + rc.h * 0.4 + dy) + "px";
   fx.appendChild(el); setTimeout(() => el.remove(), 950);
@@ -1759,11 +1769,30 @@ function spawnBurst(r, c, kind = "portal-blue", scale = 1.0) {
   el.style.cssText = `left:${rc.x + rc.w / 2}px;top:${rc.y + rc.h / 2}px;width:${rc.w * scale}px;height:${rc.h * scale}px;`;
   fx.appendChild(el); setTimeout(() => el.remove(), 500);
 }
-function spawnGroundFlame(r, c) {
+let groundBurnSeq = 0;
+function spawnGroundFlame(r, c, burnMs) {
   const fl = document.getElementById("ground-flame-layer"); if (!fl) return;
   const rc = getCellRect(r, c), el = document.createElement("div"); el.className = "ground-flame";
+  const burnId = ++groundBurnSeq;
+  el.dataset.burnId = burnId; el.dataset.burnOwner = "gate190"; el.dataset.burnUntil = Date.now() + (burnMs || playerBurnMs || 3500);
   el.style.cssText = `left:${rc.x}px;top:${rc.y}px;width:${rc.w}px;height:${rc.h}px;`;
-  fl.appendChild(el); flameTimers.push(setTimeout(() => el.remove(), 2450));
+  fl.appendChild(el);
+  flameTimers.push(setTimeout(() => { if (playerBurnMs <= 0) el.remove(); }, burnMs || 3500));
+}
+function clearGroundFlames() {
+  document.querySelectorAll(".ground-flame").forEach(el => el.remove());
+}
+function spawnChargeFlameFx(row, col, m) {
+  const fx = document.getElementById("fx-layer"); if (!fx) return;
+  const rc = getCellRect(row + 1, col + 1);
+  for (let i = 0; i < 18; i++) {
+    const el = document.createElement("div"); el.className = "charge-flame-particle";
+    el.style.left = (rc.x + (Math.random() - 0.5) * rc.w * 2.4) + "px";
+    el.style.top = (rc.y + rc.h * 0.6) + "px";
+    el.style.setProperty("--fx", ((Math.random() - 0.5) * 40) + "px");
+    el.style.animationDelay = (Math.random() * 0.35) + "s";
+    fx.appendChild(el); setTimeout(() => el.remove(), 1100);
+  }
 }
 function triggerShake(heavy = false) {
   const mf = document.getElementById("mine-frame"); if (!mf) return;
@@ -1876,7 +1905,7 @@ function triggerMonsterAttackVisual(r, c, t, dmg, label = "受傷") {
     el.classList.remove("monster-attacking"); void el.offsetWidth; el.classList.add("monster-attacking");
     setTimeout(() => el.classList.remove("monster-attacking"), 390);
   }
-  spawnFloatText(r + (isBoss ? 0.5 : 0), c + (isBoss ? 0.5 : 0), `${label} -${dmg}`, label === "受傷" ? "hurt" : "crit", c >= COLS - 2 ? -24 : 24, -8);
+  spawnFloatText(r, c, `-${dmg}`, "hurt", -cellSize * 0.28, -cellSize * 0.30);
 }
 
 function updateRageAndHpAuras() {
@@ -2126,7 +2155,8 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
   const dropRate = Math.min(0.88, (1 - VEIN_NO_DROP_RATE_BASE) * ITEM_DROP_RATE_MULT + (t.isSpecial ? 0.12 : 0) + Math.max(0, effLink - 1) * 0.06);
   if (Math.random() >= dropRate) { grid[r][c] = createEmptyTile(); return; }
   const oreId = rollOreForFloor(currentFloorIdx, t.isSpecial, effLink);
-  const qty = Math.max(1, Math.round((1 + (t.isSpecial ? 1 : 0) + (t.lv >= 3 && Math.random() < 0.45 ? 1 : 0)) * bonusQtyMult));
+  const baseQty = Math.max(1, Math.round((1 + (t.isSpecial ? 1 : 0) + (t.lv >= 3 && Math.random() < 0.45 ? 1 : 0)) * bonusQtyMult));
+  const qty = effLink >= 2 ? Math.max(1, Math.floor(baseQty * 0.5)) : baseQty;
   grid[r][c] = createLootTile("ore", { oreId, qty });
   if (effLink >= 2) spawnFloatText(r, c, `連×${effLink} +${Math.round((bonusQtyMult - 1) * 100)}%量`, "bonus", 0, -14);
 }
@@ -2315,12 +2345,11 @@ function hitEnemyAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false, t
   const isCrit = Math.random() < 0.14;
   const _heroAtk = getHeroStats().atk;
   let dmg = Math.max(1, Math.round((Number.isFinite(_heroAtk) && _heroAtk > 0 ? _heroAtk : 10) * dmgMult * (isCrit ? 1.65 : 1.0)));
-  if (t.gateBossDepth === 290 && gateCocoonsAlive(t.id) > 0) dmg = Math.max(1, Math.round(dmg * 0.70));
   t.hp -= dmg;
   if (isCrit) AudioEngine.playCritSlash();
   else if (!skipRage) AudioEngine.playSlash(false);
   spawnSlashFx(r, c, dmgMult > 1 || isCrit, !!t.isBossAnchor); flashEnemyTile(t);
-  spawnFloatText(r, c, (isCrit ? "暴擊 -" : "-") + dmg, txtCls || (isCrit ? "crit" : "dmg"));
+  spawnFloatText(r + ((t.h || 1) - 1), c + ((t.w || 1) - 1), (isCrit ? "暴擊" : "") + dmg, txtCls || (isCrit ? "crit" : "dmg"), cellSize * 0.30, cellSize * 0.32);
   if (!skipRage) addRage(4);
   if (t.hp <= 0) { handleEnemyKilled(r, c, t); return true; }
   if (!skipRender) renderMineGrid(true); return false;
@@ -2510,9 +2539,9 @@ function castParry() {
 let playerBurnDmg = 0; // gate-boss burn tick damage; 0 = legacy %maxHp burn
 let webSeal = null; // { target, label, until, timer }
 function clearWebSeal() {
-  if (webSeal && webSeal.timer) clearInterval(webSeal.timer);
+  if (webSeal && webSeal.timer) { clearInterval(webSeal.timer); clearTimeout(webSeal.timer); }
   webSeal = null;
-  document.getElementById("web-seal-overlay")?.remove();
+  document.getElementById("web-seal-overlay")?.remove(); document.getElementById("web-root-countdown")?.remove();
   const qp = document.getElementById("quick-potion-btn");
   if (qp) qp.classList.remove("is-web-sealed");
 }
@@ -2521,25 +2550,26 @@ function isWebSealed(target) {
 }
 function applyWebSeal() {
   clearWebSeal();
-  const options = [{ target: "potion", label: "藥水按鈕" }];
-  if (hasSkill("cyclone")) options.push({ target: "cyclone", label: "旋風斬" });
-  if (hasSkill("ichimonji")) options.push({ target: "ichimonji", label: "一文字斬" });
-  const pick = options[Math.floor(Math.random() * options.length)];
-  webSeal = { ...pick, until: performance.now() + 3500, timer: null };
-  const bar = document.getElementById("game-bottom-bar") || document.body;
-  const ov = document.createElement("div");
-  ov.id = "web-seal-overlay";
-  ov.className = "web-seal-overlay";
-  bar.appendChild(ov);
-  if (pick.target === "potion") document.getElementById("quick-potion-btn")?.classList.add("is-web-sealed");
-  const update = () => {
-    const remain = webSeal ? webSeal.until - performance.now() : 0;
-    if (remain <= 0) { clearWebSeal(); setTicker("🕸️ 蛛網鬆脫，封鎖解除！"); return; }
-    ov.textContent = `🕸️ ${pick.label}被蛛網封住 ${(remain / 1000).toFixed(1)}s`;
-  };
-  update();
-  webSeal.timer = setInterval(update, 100);
-  setTicker(`🕸️ 蛛網纏繞！${pick.label}被封住 3.5 秒！`);
+  const host = document.getElementById("mine-container") || document.getElementById("mine-frame") || document.body;
+  const ov = document.createElement("img");
+  ov.id = "web-seal-overlay"; ov.className = "web-camera-overlay";
+  ov.src = "https://i.ibb.co/W4r799zL/image.png";
+  host.appendChild(ov);
+  const label = document.createElement("div");
+  label.id = "web-root-countdown"; label.className = "web-root-countdown";
+  host.appendChild(label);
+  setTimeout(() => {
+    playerStunMs = Math.max(playerStunMs, 3000);
+    const endAt = performance.now() + 3000;
+    const tick = () => {
+      const remain = Math.max(0, endAt - performance.now());
+      label.textContent = "定身 " + (remain / 1000).toFixed(1) + "s";
+      if (remain <= 0) { clearWebSeal(); setTicker("🕸️ 蛛網鬆脫，定身解除！"); }
+    };
+    tick();
+    webSeal = { target: "root", label: "定身", until: endAt, timer: setInterval(tick, 100) };
+    setTicker("🕸️ 蛛網封鎖！被定身 3 秒無法攻擊！");
+  }, 450);
 }
 function gateCocoonsAlive(bossId) {
   let n = 0;
@@ -2562,33 +2592,63 @@ function spawnGateCocoons(boss) {
   const spots = [];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const t = grid[r]?.[c];
-    if (t && t.type === "empty") spots.push([r, c]);
+    if (t && (t.type === "empty" || t.type === "vein") && !t.hasStairs && !t.hasKey) spots.push([r, c]);
   }
   spots.sort(() => Math.random() - 0.5);
   let placed = 0;
   for (const [r, c] of spots) {
-    if (placed >= 2) break;
-    grid[r][c] = { type: "cocoon", id: nextUid(), bossId: boss.id };
-    spawnBurst(r, c, "monster", 0.8);
+    if (placed >= 5) break;
+    const cocoon = { type: "cocoon", id: nextUid(), bossId: boss.id, bossRef: boss };
+    grid[r][c] = cocoon;
+    cocoon.hatchTimer = setTimeout(() => hatchCocoon(r, c), 3000);
     placed++;
   }
-  if (placed) setTicker(`🕸️ 纏絲護盾！場上生成 ${placed} 顆蜘蛛繭，Boss 減傷 30%，點破全部繭解除！`);
+  if (placed) setTicker(`🕸️ 召喚蜘蛛繭！場上生成 ${placed} 顆繭，3 秒後孵化！`);
   renderMineGrid(true);
   return placed;
 }
+function hatchCocoon(r, c) {
+  const t = grid[r]?.[c];
+  if (!t || t.type !== "cocoon" || t.hatching) return;
+  t.hatching = true; renderMineGrid(true);
+  setTimeout(() => {
+    const cur = grid[r]?.[c];
+    if (!cur || cur.type !== "cocoon") return;
+    let spiders = 0;
+    for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) { const x = grid[rr]?.[cc]; if (x && x.isSpider) spiders++; }
+    if (spiders >= 6) { grid[r][c] = createEmptyTile(); renderMineGrid(true); return; }
+    const boss = t.bossRef || {};
+    const hp = Math.max(30, Math.round((boss.maxHp || 200) * 0.14));
+    grid[r][c] = { type: "monster", id: nextUid(), monsterId: "spiderling", name: "小蜘蛛", isSpider: true,
+      img: "https://i.ibb.co/sdJ8nwJX/image.png", hp, maxHp: hp,
+      atk: Math.max(1, Math.round((boss.atk || 10) * 0.42)), atkCd: 2.4, atkTimer: 2.4, atkCount: 0,
+      exp: 5, gold: 5, tier: "normal", w: 1, h: 1, lv: 13, level: 13 };
+    renderMineGrid(true);
+  }, 500);
+}
 function breakCocoonAt(r, c) {
   const t = grid[r]?.[c];
-  if (!t || t.type !== "cocoon") return;
-  grid[r][c] = createEmptyTile();
-  spawnBurst(r, c, "monster", 1.0);
+  if (!t || t.type !== "cocoon" || t.hatching) return;
+  if (t.hatchTimer) clearTimeout(t.hatchTimer);
+  t.hatching = true; renderMineGrid(true);
   AudioEngine.playBreak("stone");
-  const remain = gateCocoonsAlive(t.bossId);
-  if (remain <= 0) {
-    setTicker("🕸️ 蜘蛛繭全破！纏絲護盾解除，Boss 減傷消失！");
-    showToast("🕸️ 纏絲護盾已解除！");
-  } else setTicker(`🕸️ 點破一顆蜘蛛繭，還剩 ${remain} 顆！`);
-  renderMineGrid(true);
-  applyColumnGravity();
+  setTimeout(() => {
+    const cur = grid[r]?.[c];
+    if (cur && cur.type === "cocoon") { grid[r][c] = createEmptyTile(); renderMineGrid(true); applyColumnGravity(); }
+  }, 500);
+  setTicker("🕸️ 點破一顆蜘蛛繭！");
+}
+function pulseMonsterAttack(r, c, m) {
+  try {
+    const cell = document.querySelector(`.tile[data-r="${r}"][data-c="${c}"]`);
+    const bossEl = m && m.isBossAnchor ? document.getElementById("boss-dom-" + m.id) : null;
+    const target = bossEl ? (bossEl.querySelector(".gate-boss-img") || bossEl.querySelector(".gate-boss-art") || bossEl) : ((m && document.getElementById("mon-wrap-" + m.id)) || cell);
+    if (!target) return;
+    target.classList.remove("monster-atk-pulse");
+    void target.offsetWidth;
+    target.classList.add("monster-atk-pulse");
+    setTimeout(() => target.classList.remove("monster-atk-pulse"), 280);
+  } catch (_) {}
 }
 function executeMiniBossSkill(row, col, m, stats) {
   m.miniSkillCount = (m.miniSkillCount || 0) + 1;
@@ -2611,6 +2671,55 @@ function executeMiniBossSkill(row, col, m, stats) {
   renderBossOverlay();
   return true;
 }
+window.playerDefDownStacks = 0; window.playerDefDownUntil = 0;
+let scarletBleedTimer = null;
+function applyScarletMark(m) {
+  document.querySelectorAll(".scarlet-vignette").forEach(el => el.remove());
+  const vg = document.createElement("div"); vg.className = "scarlet-vignette";
+  document.body.appendChild(vg); setTimeout(() => vg.remove(), 2400);
+  window.playerDefDownStacks = Math.min(2, (window.playerDefDownStacks || 0) + 1);
+  window.playerDefDownUntil = Date.now() + 6000;
+  clearInterval(scarletBleedTimer);
+  let ticks = 4;
+  const dps = Math.max(1, Math.round(m.atk * 0.25));
+  scarletBleedTimer = setInterval(() => {
+    if (!inGame || isDead || ticks-- <= 0) { clearInterval(scarletBleedTimer); scarletBleedTimer = null; return; }
+    state.hp = Math.max(0, state.hp - dps); updateHUD();
+    triggerDotTickFx("bleed", dps); setTicker(`🩸 流血${dps}`);
+    if (state.hp <= 0) triggerPlayerDeath();
+  }, 1000);
+}
+function clearScarletMark() {
+  clearInterval(scarletBleedTimer); scarletBleedTimer = null;
+  window.playerDefDownStacks = 0; window.playerDefDownUntil = 0;
+  document.querySelectorAll(".talisman-particle,.scarlet-vignette").forEach(el => el.remove());
+}
+function spawnTalismanBurst(row, col, m) {
+  const host = document.getElementById("boss-dom-" + m.id);
+  const layer = document.getElementById("mine-frame") || document.body;
+  const n = 8 + Math.floor(Math.random() * 7);
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement("div");
+    el.className = "talisman-particle";
+    const glyphs = [
+      '<svg viewBox="0 0 40 64"><path d="M20 4 a14 14 0 1 1 -10 24 a9 9 0 1 0 12 -12" fill="none" stroke="#7dd3fc" stroke-width="2.5"/><circle cx="20" cy="46" r="4" fill="none" stroke="#38bdf8" stroke-width="2"/></svg>',
+      '<svg viewBox="0 0 40 64"><path d="M4 32 Q20 8 36 32 Q20 56 4 32Z" fill="none" stroke="#7dd3fc" stroke-width="2.5"/><circle cx="20" cy="32" r="6" fill="none" stroke="#38bdf8" stroke-width="2"/></svg>',
+      '<svg viewBox="0 0 40 64"><path d="M20 4 L36 24 L20 60 L4 24Z M20 16 L28 26 L20 44 L12 26Z" fill="none" stroke="#7dd3fc" stroke-width="2.2"/></svg>',
+    ];
+    el.innerHTML = glyphs[i % glyphs.length];
+    const sz = 0.65 + Math.random() * 0.8;
+    el.style.left = (45 + Math.random() * 10) + "%";
+    el.style.top = (40 + Math.random() * 15) + "%";
+    el.style.setProperty("--tsz", sz.toFixed(2));
+    el.style.setProperty("--trot", Math.round(Math.random() * 70 - 35) + "deg");
+    el.style.setProperty("--tdx", Math.round(Math.random() * 160 - 80) + "px");
+    el.style.setProperty("--tmid", Math.round(Math.random() * 220 - 110) + "px");
+    el.style.animationDuration = (950 + Math.random() * 350) + "ms";
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 1400);
+  }
+  if (host) { host.classList.remove("boss-shake"); void host.offsetWidth; host.classList.add("boss-shake"); }
+}
 function executeGateBossSkill(row, col, m, stats) {
   const gate = GATE_BOSSES[m.gateBossDepth];
   if (!gate) return false;
@@ -2624,8 +2733,46 @@ function executeGateBossSkill(row, col, m, stats) {
     return true;
   }
   if (gate.skill === "charge") {
+    m.isCharging = true;
+    if (autoTarget && autoTarget.id === m.id) autoTarget = null;
+    setTimeout(() => { m.isCharging = false; }, 900);
+    spawnChargeFlameFx(row, col, m);
+    const bossDom = document.getElementById("boss-dom-" + m.id);
+    if (bossDom) { bossDom.classList.add("gate190-charging"); setTimeout(() => bossDom.classList.remove("gate190-charging"), 900); }
+    const dirs = [[-1,0],[1,0],[0,-1],[0,1]].filter(([dr,dc]) => {
+      const nr = row + dr, nc = col + dc;
+      return nr >= 0 && nr <= ROWS - m.h && nc >= 0 && nc <= COLS - m.w;
+    });
+    let destR = row, destC = col;
+    if (dirs.length) {
+      const [dr, dc] = dirs[Math.floor(Math.random() * dirs.length)];
+      let steps = 1 + Math.floor(Math.random() * 3);
+      while (steps > 0) {
+        const nr = destR + dr, nc = destC + dc;
+        if (nr < 0 || nr > ROWS - m.h || nc < 0 || nc > COLS - m.w) break;
+        destR = nr; destC = nc; steps--;
+      }
+    } else {
+      destR = Math.floor(Math.random() * (ROWS - m.h + 1));
+      destC = Math.floor(Math.random() * (COLS - m.w + 1));
+    }
+    // break veins under destination footprint, flame the swept cells
+    for (let rr = destR; rr < destR + m.h; rr++) for (let cc = destC; cc < destC + m.w; cc++) {
+      const cell = grid[rr] && grid[rr][cc];
+      if (cell && cell.type === "vein") breakTile(rr, cc, 1.0, 1, true, true);
+      spawnGroundFlame(rr, cc, 3500);
+    }
+    // clear old footprint, place anchor + parts at destination
+    for (let rr = row; rr < row + m.h; rr++) for (let cc = col; cc < col + m.w; cc++) {
+      const cell = grid[rr] && grid[rr][cc];
+      if (cell && (cell.isBossAnchor || cell.isBossPart) && cell.id === m.id) grid[rr][cc] = createEmptyTile();
+    }
+    for (let rr = destR; rr < destR + m.h; rr++) for (let cc = destC; cc < destC + m.w; cc++) {
+      if (rr === destR && cc === destC) grid[rr][cc] = m;
+      else grid[rr][cc] = { type: "monster", isBossPart: true, anchorRow: destR, anchorCol: destC, id: m.id };
+    }
+    renderMineGrid(true); renderBossOverlay();
     const res = applyIncomingDamage(m.atk * 1.5 - stats.def, 12, row, col, m, "火焰衝鋒", true);
-    for (let cc = 0; cc < COLS; cc++) spawnGroundFlame(Math.min(ROWS - 1, row + m.h - 1), cc);
     playerBurnMs = Math.max(playerBurnMs, 3500);
     playerBurnDmg = Math.max(1, Math.round(m.atk * 0.30));
     playerBurnTick = 0;
@@ -2634,8 +2781,24 @@ function executeGateBossSkill(row, col, m, stats) {
     setTicker(`🔥 ${m.name}「火焰衝鋒」命中！餘燼灼燒 3.5 秒（每秒 ${playerBurnDmg} 傷）！`);
     return true;
   }
+  if (gate.skill === "curse") {
+    const p2 = m.gatePhase === 2;
+    if (p2 && m.gateSkillCount % 2 === 0 && Date.now() > (m.talismanCdUntil || 0)) {
+      m.talismanCdUntil = Date.now() + 9000;
+      spawnTalismanBurst(row, col, m);
+      const res = applyIncomingDamage(m.atk * 1.7 - stats.def, 12, row, col, m, "符咒衝擊", true);
+      setTicker(`🧧 ${m.name}「符咒衝擊」符咒撲面，造成 ${res.finalDmg} 點傷害！`);
+      return true;
+    }
+    const res = applyIncomingDamage(m.atk * 1.4 - stats.def, 12, row, col, m, "猩紅印記", true);
+    if (!res.parried) {
+      applyScarletMark(m);
+      setTicker(`🩸 ${m.name}「猩紅印記」命中！流血 4 秒＋降防（${window.playerDefDownStacks} 層）！`);
+    }
+    return true;
+  }
   // 290 web: alternate web seal / cocoon shield
-  if (m.gateSkillCount % 2 === 1 || gateCocoonsAlive(m.id) > 0) {
+  if (m.gateSkillCount % 2 === 1) {
     applyWebSeal();
     AudioEngine.playBossCharge();
   } else {
@@ -2648,10 +2811,13 @@ function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", is
   const parried = isParryActive();
   const supportPet = getEquippedPet();
   const shieldMult = (supportPet && supportPet.type === "support") ? 0.80 : 1.0;
+  const defDownMult = (window.playerDefDownStacks > 0 && Date.now() < window.playerDefDownUntil) ? 1 + 0.2 * window.playerDefDownStacks : 1.0;
   const finalDmg = parried
-    ? Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * (1 - PARRY_REDUCTION)))
-    : Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult));
+    ? Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * defDownMult * (1 - PARRY_REDUCTION)))
+    : Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * defDownMult));
   state.hp = Math.max(0, state.hp - finalDmg);
+  const _gs = document.getElementById("game-screen");
+  if (_gs) { _gs.classList.remove("screen-shake"); void _gs.offsetWidth; _gs.classList.add("screen-shake"); setTimeout(() => _gs.classList.remove("screen-shake"), 220); }
   if (parried) {
     const reflectDmg = Math.max(1, Math.round(Math.max(1, rawDmg) * 0.50));
     addRage(PARRY_REFUND_RAGE);
@@ -2676,6 +2842,7 @@ function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", is
   } else {
     addRage(baseRageGain);
     if (!skipVisual) triggerMonsterAttackVisual(r, c, m, finalDmg, label);
+    if (isSkill && m && (m.isBossAnchor || m.isMiniBoss)) spawnFloatText(r, c, `-${finalDmg}`, "boss-skill", cellSize * 0.15, -cellSize * 0.72);
     setTicker(`${isSkill ? "⚡" : "💥"} ${m.name} 攻擊造成 ${finalDmg} 點傷害！`);
   }
   return { finalDmg, parried };
@@ -2879,7 +3046,7 @@ function triggerDotTickFx(kind, dmg) {
   if (fx) {
     const el = document.createElement("div");
     el.className = "dot-big-num " + kind;
-    el.textContent = `-${dmg}`;
+    el.textContent = (kind === "poison" ? "中毒" : kind === "bleed" ? "流血" : "燃燒") + dmg;
     fx.appendChild(el);
     setTimeout(() => el.remove(), 800);
   }
@@ -3193,7 +3360,7 @@ function applyPetMagicBoltHit(targetId, dmg, icon) {
   AudioEngine.playPetBoltHit();
   m.hp -= dmg;
   flashEnemyTile(m);
-  spawnFloatText(target.row, target.col, `${icon} -${dmg}`, "bonus", 0, -20);
+  spawnFloatText(target.row, target.col, `<svg class="paw-icon" viewBox="0 0 24 24"><ellipse cx="12" cy="15.5" rx="5.2" ry="4.4" fill="#fbbf24"/><ellipse cx="4.6" cy="10" rx="2" ry="2.8" fill="#fbbf24" transform="rotate(-18 4.6 10)"/><ellipse cx="8.8" cy="6.4" rx="2.1" ry="3" fill="#fbbf24" transform="rotate(-6 8.8 6.4)"/><ellipse cx="14.6" cy="6.2" rx="2.1" ry="3" fill="#fbbf24" transform="rotate(6 14.6 6.2)"/><ellipse cx="19.2" cy="9.8" rx="2" ry="2.8" fill="#fbbf24" transform="rotate(18 19.2 9.8)"/></svg> ${dmg}`, "bonus pet-dmg", cellSize * 0.22, -cellSize * 0.52);
   if (m.hp <= 0) { handleEnemyKilled(target.row, target.col, m); applyColumnGravity(); renderMineGrid(true); }
   return true;
 }
@@ -3353,7 +3520,7 @@ function gameTick() {
   updateDebuffOverlays();
   if (playerBurnMs > 0) {
     playerBurnMs = Math.max(0, playerBurnMs - dt * 1000);
-    if (playerBurnMs <= 0) playerBurnDmg = 0;
+    if (playerBurnMs <= 0) { playerBurnDmg = 0; clearGroundFlames(); }
     playerBurnTick += dt;
     if (playerBurnTick >= 1.0) {
       playerBurnTick = 0;
@@ -3391,19 +3558,52 @@ function gameTick() {
       lastAtkTime = now; hitVeinAt(autoTarget.row, autoTarget.col, 1.0, false, false);
       if (!grid[autoTarget.row]?.[autoTarget.col] || grid[autoTarget.row][autoTarget.col].type !== "vein") { autoTarget = null; applyColumnGravity(); }
     } else if (autoTarget.kind === "monster" && t.type === "monster") {
-      lastAtkTime = now; if (hitEnemyAt(autoTarget.row, autoTarget.col, 1.0, false, false)) applyColumnGravity(); else renderMineGrid(true);
+      const _tgtTile = grid[autoTarget.row] && grid[autoTarget.row][autoTarget.col];
+      if (_tgtTile && _tgtTile.isCharging) { /* charging boss: skip auto attack */ }
+      else { lastAtkTime = now; if (hitEnemyAt(autoTarget.row, autoTarget.col, 1.0, false, false)) applyColumnGravity(); else renderMineGrid(true); }
     } else autoTarget = null;
   }
   updateParryUI();
   if (mergeLock || chargeLock || bossLeapLock) return;
   for (const e of listActiveEnemies()) {
     const m = e.tile; if (m.merging) continue;
+    if (m.gateBossDepth === 190 || m.gateBossDepth === 290 || m.gateBossDepth === 390) { m.leapTelegraphed = false; m.leapTarget = null; document.getElementById("boss-leap-target-" + m.id)?.remove(); }
+    if (m.gateBossDepth === 290) {
+      m.leapTelegraphed = false; m.leapTarget = null;
+      m.moveTimer = (m.moveTimer == null ? 2.8 : m.moveTimer) - dt;
+      if (m.moveTimer <= 0) {
+        m.moveTimer = 2.4 + Math.random() * 0.8;
+        const spots = [];
+        for (let rr = 0; rr <= ROWS - 2; rr++) for (let cc = 0; cc <= COLS - 2; cc++) {
+          if (rr === e.row && cc === e.col) continue;
+          let ok = true;
+          for (let dr = 0; dr < 2 && ok; dr++) for (let dc = 0; dc < 2; dc++) {
+            const cell = grid[rr+dr]?.[cc+dc];
+            if (!cell || !(cell.type === "empty" || (cell.id === m.id))) ok = false;
+          }
+          if (ok) spots.push([rr, cc]);
+        }
+        if (spots.length) {
+          const [nr, nc] = spots[Math.floor(Math.random() * spots.length)];
+          for (let rr = e.row; rr < e.row + 2; rr++) for (let cc = e.col; cc < e.col + 2; cc++) {
+            const cell = grid[rr]?.[cc];
+            if (cell && cell.id === m.id) grid[rr][cc] = createEmptyTile();
+          }
+          for (let rr = nr; rr < nr + 2; rr++) for (let cc = nc; cc < nc + 2; cc++) {
+            grid[rr][cc] = (rr === nr && cc === nc) ? m : { type: "monster", isBossPart: true, anchorRow: nr, anchorCol: nc, id: m.id };
+          }
+          if (autoTarget && autoTarget.id === m.id) { autoTarget.row = nr; autoTarget.col = nc; }
+          renderMineGrid(true); renderBossOverlay();
+        }
+      }
+    }
+    if (m.gateBossDepth === 390) { m.leapTelegraphed = false; m.leapTarget = null; if (m.isCastingSkill && Date.now() > (m.skillImgUntil || 0)) { m.isCastingSkill = false; renderBossOverlay(); } }
     if (m.isThief && stepGoblinThief(e.row, e.col, m, dt)) return;
     m.atkTimer -= dt;
     const bar = document.getElementById("atkbar-" + m.id);
     if (bar) bar.style.width = Math.max(0, Math.min(100, (1 - m.atkTimer / m.atkCd) * 100)) + "%";
     if (m.isBossAnchor && (m.atkCount % 3 === 2) && !m.skillTelegraphed && !m.leapTelegraphed && m.atkTimer <= 0.9) {
-      const nextIsLeap = ((m.skillCycle || 0) % 2) === 0;
+      const nextIsLeap = (m.gateBossDepth === 190 || m.gateBossDepth === 290 || m.gateBossDepth === 390) ? false : ((m.skillCycle || 0) % 2) === 0;
       if (nextIsLeap) {
         m.leapTelegraphed = true;
         m.leapTarget = chooseBossLeapTarget(e.row, e.col, m.id, m.w || 2, m.h || 2);
@@ -3426,7 +3626,13 @@ function gameTick() {
       const isSkillHit = (m.isBossAnchor || m.hasFlameCharge) && (m.atkCount % 3 === 2);
       m.atkCount = (m.atkCount || 0) + 1;
       if (m.isBossAnchor && isSkillHit) {
-        const useLeap = m.leapTelegraphed || (((m.skillCycle || 0) % 2) === 0 && !m.skillTelegraphed);
+        if (m.gateBossDepth === 390) {
+          m.isCastingSkill = true;
+          clearTimeout(m.skillImgTimer);
+          m.skillImgUntil = Date.now() + 1600; m.skillImgTimer = setTimeout(() => { m.isCastingSkill = false; m.leapTelegraphed = false; renderBossOverlay(); }, 1600);
+          renderBossOverlay();
+        }
+        const useLeap = (m.gateBossDepth === 190 || m.gateBossDepth === 290 || m.gateBossDepth === 390) ? false : (m.leapTelegraphed || (((m.skillCycle || 0) % 2) === 0 && !m.skillTelegraphed));
         m.skillCycle = (m.skillCycle || 0) + 1;
         if (useLeap) {
           executeBossLeap(e.row, e.col, m, stats);
@@ -3444,6 +3650,7 @@ function gameTick() {
         }
       } else if (m.hasFlameCharge && isSkillHit) { executeFlameCharge(e.row, e.col, m, stats); return; }
       else {
+        pulseMonsterAttack(e.row, e.col, m);
         const baseM = MONSTERS[m.monsterId];
         const arch = baseM ? baseM.archetype : null;
         if (arch === "mage") {
@@ -3497,6 +3704,7 @@ function clearTransitionOverlayImmediate() {
   }
 }
 function triggerPlayerDeath() {
+  if (window.__bossTestActive && typeof window.endBossTest === "function") window.endBossTest();
   commitPendingChestRewardIfAny();
   clearRelicRevealOverlay();
   clearTransitionOverlayImmediate();
@@ -3857,6 +4065,8 @@ const VILLAGE_RETURN_TIPS = [
   "寵物只有在礦物連結時機會掉落",
   "技能卷軸可以在商人處取得",
   "注意！你永遠不知道礦脈裡藏著什麼",
+  '裝備等級分為：<span style="color:#e2e8f0">一般</span>→<span style="color:#4ade80">精良</span>→<span style="color:#38bdf8">稀有</span>→<span style="color:#facc15">史詩</span>→<span style="color:#fb923c">傳奇</span>→<span style="color:#fb7185">遠古</span>',
+  "礦脈連鎖 4 以上有機會掉落寵物，連鎖越多機率越高",
 ];
 let lastVillageTipIdx = -1;
 function rollVillageReturnTip() {
@@ -3867,8 +4077,10 @@ function rollVillageReturnTip() {
 }
 function returnToLobby() {
   if (transitionBusy) return;
+  if (window.__bossTestActive && typeof window.endBossTest === "function") window.endBossTest();
   if (inDungeon) { showToast("副本中無法直接返回村莊，請使用出口離開副本！"); return; }
-  if (isInCombat()) { showToast("⚔️ 戰鬥中無法返回村莊！"); return; }
+  if (isInCombat() && !window.__bossTestJustEnded) { showToast("⚔️ 戰鬥中無法返回村莊！"); return; }
+  window.__bossTestJustEnded = false;
   commitPendingChestRewardIfAny(); resetPushUpVisuals(); resetBossLeapState(); clearPlayerStun(); clearParry();
   inGame = false; inDungeon = false; autoTarget = null;
   mergeSessionId++; mergeLock = false; chargeLock = false;

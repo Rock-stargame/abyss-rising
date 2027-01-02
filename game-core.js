@@ -2182,7 +2182,8 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
 
 function hitVeinAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false) {
   const t = grid[r]?.[c]; if (!t || t.type !== "vein") return false;
-  const dmg = Math.max(1, Math.round(getHeroStats().atk * dmgMult));
+  const _atk = getHeroStats().atk;
+  const dmg = Math.max(1, Math.round((Number.isFinite(_atk) && _atk > 0 ? _atk : 10) * dmgMult));
   const group = (!skipRage && t.isSpecial) ? getLinkedGroupAt(r, c) : null;
   if (group && group.length >= 2) {
     // Linked group shares one life pool. Baseline = highest current hp in
@@ -2227,9 +2228,7 @@ function hitVeinAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false) {
     return broke;
   }
   t.hp -= dmg;
-  if (_stats.lifesteal > 0 && !isDead && state.hp > 0) {
-    state.hp = Math.min(state.maxHp, state.hp + Math.max(1, Math.round(dmg * _stats.lifesteal)));
-  } AudioEngine.playHit(t.lv >= 4 ? "crystal" : t.lv === 3 ? "metal" : "stone");
+  AudioEngine.playHit(t.lv >= 4 ? "crystal" : t.lv === 3 ? "metal" : "stone");
   spawnFloatText(r, c, `-${dmg}`, dmgMult > 1 ? "crit" : "dmg");
   if (!skipRage) addRage(2);
   if (t.hp <= 0) {
@@ -2365,6 +2364,9 @@ function hitEnemyAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false, t
   const _heroAtk = getHeroStats().atk;
   let dmg = Math.max(1, Math.round((Number.isFinite(_heroAtk) && _heroAtk > 0 ? _heroAtk : 10) * dmgMult * (isCrit ? 1.65 : 1.0)));
   t.hp -= dmg;
+  if (_stats.lifesteal > 0 && !isDead && state.hp > 0) {
+    state.hp = Math.min(state.maxHp, state.hp + Math.max(1, Math.round(dmg * _stats.lifesteal)));
+  }
   if (isCrit) AudioEngine.playCritSlash();
   else if (!skipRage) AudioEngine.playSlash(false);
   spawnSlashFx(r, c, dmgMult > 1 || isCrit, !!t.isBossAnchor); flashEnemyTile(t);

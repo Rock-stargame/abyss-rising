@@ -290,7 +290,23 @@ function createEquipmentItem(rawSlot, itemLevel, rarity, customName = null, bonu
   else if (type === "pants")  { eq.def = Math.round(3 * m);   eq.hp = Math.round(20 * m); }
   else if (type === "boots")  { eq.def = Math.round(2 * m);   eq.aspd = Number((0.05 * r.mult).toFixed(2)); eq.hp = Math.round(10 * m); }
   else { eq.atk = Math.round(2.5 * m); eq.def = Math.round(1.5 * m); eq.hp = Math.round(12 * m); eq.aspd = Number((0.02 * r.mult).toFixed(2)); }
+  eq.affixes = rollEquipAffixes(rarity, tier);
   return eq;
+}
+function rollEquipAffixes(rarity, tier) {
+  const countRange = { common: [0,1], uncommon: [0,1], rare: [1,2], epic: [1,2], legendary: [2,3], ancient: [2,3] }[rarity] || [0,1];
+  const count = countRange[0] + Math.floor(Math.random() * (countRange[1] - countRange[0] + 1));
+  const pool = [
+    { key: "critRate", label: "爆擊率", unit: "%", min: 2, max: 8 },
+    { key: "lifesteal", label: "傷害吸血", unit: "%", min: 1, max: 5 },
+    { key: "rageOnHit", label: "受傷增怒", unit: "", min: 1, max: 4 },
+    { key: "dmgReduce", label: "人物減傷", unit: "%", min: 2, max: 7 },
+  ].sort(() => Math.random() - 0.5);
+  const grow = 1 + Math.max(0, (tier || 1) - 1) * 0.08;
+  return pool.slice(0, count).map(a => ({
+    key: a.key, label: a.label, unit: a.unit,
+    value: Math.round((a.min + Math.random() * (a.max - a.min)) * grow),
+  }));
 }
 function getDungeonChestRarityWeights() {
   if (dungeonTier === "abyss") return { common: 6, uncommon: 14, rare: 24, epic: 28, legendary: 19, ancient: 9 };
@@ -2210,7 +2226,10 @@ function hitVeinAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false) {
     if (broke) scheduleMergeCheck(480);
     return broke;
   }
-  t.hp -= dmg; AudioEngine.playHit(t.lv >= 4 ? "crystal" : t.lv === 3 ? "metal" : "stone");
+  t.hp -= dmg;
+  if (_stats.lifesteal > 0 && !isDead && state.hp > 0) {
+    state.hp = Math.min(state.maxHp, state.hp + Math.max(1, Math.round(dmg * _stats.lifesteal)));
+  } AudioEngine.playHit(t.lv >= 4 ? "crystal" : t.lv === 3 ? "metal" : "stone");
   spawnFloatText(r, c, `-${dmg}`, dmgMult > 1 ? "crit" : "dmg");
   if (!skipRage) addRage(2);
   if (t.hp <= 0) {
@@ -2247,11 +2266,7 @@ function handleEnemyKilled(r, c, t) {
   else grid[r][c] = createEmptyTile();
   if (isBoss) resetBossLeapState(t);
   if (t.gateBossDepth) clearGateBossEffects(t.id);
-  const baseEq = isBoss ? 0.325
-    : isMini ? (0.14 * ELITE_MINIBOSS_EQUIP_DROP_MULT)
-    : t.tier === "elite" ? ((inDungeon ? 0.26 : 0.19) * ELITE_MINIBOSS_EQUIP_DROP_MULT)
-    : t.tier === "rare" ? (inDungeon ? 0.17 : 0.11)
-    : (inDungeon ? 0.11 : 0.06);
+  const baseEq = isBoss ? 0.325 : 0;
   const eqRate = baseEq * ITEM_DROP_RATE_MULT * (dt ? dt.eqMult : 1.0);
   const srcKind = isBoss ? "boss" : isMini ? "miniboss" : t.tier === "elite" ? (inDungeon ? "elite_dungeon" : "elite") : t.tier === "rare" ? (inDungeon ? "rare_dungeon" : "rare") : (inDungeon ? "dungeon" : "normal");
 
@@ -2345,7 +2360,8 @@ function hitEnemyAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false, t
   const resolved = resolveMonsterAt(r, c); if (!resolved) return false;
   r = resolved.row; c = resolved.col;
   const t = resolved.tile;
-  const isCrit = Math.random() < 0.14;
+  const _stats = getHeroStats();
+  const isCrit = Math.random() < (_stats.critRate || 0.14);
   const _heroAtk = getHeroStats().atk;
   let dmg = Math.max(1, Math.round((Number.isFinite(_heroAtk) && _heroAtk > 0 ? _heroAtk : 10) * dmgMult * (isCrit ? 1.65 : 1.0)));
   t.hp -= dmg;
@@ -2851,9 +2867,10 @@ function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", is
   const supportPet = getEquippedPet();
   const shieldMult = (supportPet && supportPet.type === "support") ? 0.80 : 1.0;
   const defDownMult = (window.playerDefDownStacks > 0 && Date.now() < window.playerDefDownUntil) ? 1 + 0.2 * window.playerDefDownStacks : 1.0;
+  const _drMult = 1 - (getHeroStats().dmgReduce || 0);
   let finalDmg = parried
-    ? Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * defDownMult * (1 - PARRY_REDUCTION)))
-    : Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * defDownMult));
+    ? Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * defDownMult * _drMult * (1 - PARRY_REDUCTION)))
+    : Math.max(1, Math.round(Math.max(1, rawDmg) * shieldMult * defDownMult * _drMult));
   if (m && (m.isWorldBoss || m.gateBossDepth)) {
     const floorDmg = Math.max(1, Math.round(m.atk * 0.25 * shieldMult * defDownMult * (parried ? (1 - PARRY_REDUCTION) : 1)));
     finalDmg = Math.max(finalDmg, floorDmg);
@@ -2883,7 +2900,7 @@ function applyIncomingDamage(rawDmg, baseRageGain, r, c, m, label = "受傷", is
     spawnFloatText(r + (m.isBossAnchor ? 0.5 : 0), c + (m.isBossAnchor ? 0.5 : 0), `招架 +${PARRY_REFUND_RAGE}怒`, "parry", 0, -28);
     setTicker(`🛡️ 完美招架「${m.name}」！減傷 70%（受 ${finalDmg} 傷）、反彈 ${reflectDmg} 傷＋${PARRY_REFUND_RAGE} 怒氣`);
   } else {
-    addRage(baseRageGain);
+    addRage(baseRageGain + (getHeroStats().rageOnHit || 0));
     if (!skipVisual) triggerMonsterAttackVisual(r, c, m, finalDmg, label);
     if (isSkill && m && (m.isBossAnchor || m.isMiniBoss)) spawnFloatText(r, c, `-${finalDmg}`, "boss-skill", cellSize * 0.15, -cellSize * 0.72);
     setTicker(`${isSkill ? "⚡" : "💥"} ${m.name} 攻擊造成 ${finalDmg} 點傷害！`);

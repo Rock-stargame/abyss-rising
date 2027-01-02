@@ -122,7 +122,7 @@ const UI_ICONS = {
   lobbyBg:    "https://i.ibb.co/Tq8YZckN/1080.png",
   lobbyLogo:  "https://i.ibb.co/LzkHbdMJ/LOGO.png",
   gameLogo:   "https://i.ibb.co/TBWDVRtS/LOGO.png",
-  titleBg:    "https://i.ibb.co/kgfcRPFm/image.jpg",
+  titleBg:    "https://i.ibb.co/sJkjt61N/image.jpg",
 };
 
 const ORES = {
@@ -717,15 +717,25 @@ function getHeroStats() {
   let aspd = 0;
   const pick = getPickaxeBonus();
   atk += pick.atk; aspd += pick.aspd;
+  let critRate = 0.14, lifesteal = 0, rageOnHit = 0, dmgReduce = 0;
   for (const eq of Object.values(state.equipped)) {
     if (!eq) continue;
     maxHp += eq.hp || 0; atk += eq.atk || 0; def += eq.def || 0; aspd += eq.aspd || 0;
+    for (const af of (eq.affixes || [])) {
+      if (af.key === "critRate") critRate += af.value / 100;
+      else if (af.key === "lifesteal") lifesteal += af.value / 100;
+      else if (af.key === "rageOnHit") rageOnHit += af.value;
+      else if (af.key === "dmgReduce") dmgReduce += af.value / 100;
+    }
   }
+  critRate = Math.min(0.65, critRate);
+  lifesteal = Math.min(0.20, lifesteal);
+  dmgReduce = Math.min(0.50, dmgReduce);
   const equippedPet = getEquippedPet();
   if (equippedPet && equippedPet.type === "buff") atk *= 1.20;
   const baseCd = Math.max(0.28, Math.min(1.0, 0.90 / (1 + aspd)));
   const cd = (typeof playerSlowMs !== "undefined" && playerSlowMs > 0) ? Math.min(1.8, baseCd * 1.45) : baseCd;
-  return { maxHp: Math.round(maxHp), atk: Math.round(atk), def: Math.round(def), aspd, cd };
+  return { maxHp: Math.round(maxHp), atk: Math.round(atk), def: Math.round(def), aspd, cd, critRate, lifesteal, rageOnHit, dmgReduce };
 }
 function getCurrentProgressFloor() {
   let best = 0;
@@ -1254,28 +1264,29 @@ const AudioEngine = (() => {
         };
         playNext();
       } else if (lStyle === "campfire") {
-        // 村莊篝火民謠：木吉他拨弦感＋柔和低音，溫馨耐聽
-        const notes = [
-          392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 440.00, 493.88,
-          329.63, 392.00, 493.88, 587.33, 523.25, 493.88, 440.00, 392.00,
-          349.23, 440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 392.00,
-          293.66, 392.00, 440.00, 493.88, 587.33, 493.88, 392.00, 0,
-        ];
-        const bass = [196.00, 164.81, 174.61, 146.83];
+        // 溫暖營火：84 BPM，Cmaj7 → Am7 → Fmaj7 → G6 和弦墊底 + 上下琶音爬音
+        const LOBBY_CAMPFIRE_BGM = {
+          bpm: 84,
+          chords: [
+            [130.81, 164.81, 196.00, 246.94], // Cmaj7
+            [110.00, 130.81, 164.81, 196.00], // Am7
+            [87.31, 110.00, 130.81, 164.81],  // Fmaj7
+            [98.00, 123.47, 146.83, 164.81],  // G6
+          ],
+        };
+        const stepMs = Math.round(60000 / LOBBY_CAMPFIRE_BGM.bpm / 2); // eighth note
         bgmTimer = setInterval(() => {
-          if (!ctx || state.muted || isDead) return;
-          const idx = bgmStep % notes.length;
-          const n = notes[idx];
-          if (n) {
-            tone("triangle", n, n * 1.001, 0.36, 0.052);
-            tone("sine", n * 0.5, n * 0.5, 0.42, 0.018);
-          }
-          if (idx % 8 === 0) {
-            const b = bass[Math.floor(idx / 8) % bass.length];
-            tone("sine", b, b, 1.35, 0.055);
-          }
+          if (!ctx || state.muted || isDead || bgmMode !== "lobby") return;
+          const bar = Math.floor(bgmStep / 8) % 4;
+          const pos = bgmStep % 8;
+          const chord = LOBBY_CAMPFIRE_BGM.chords[bar];
+          if (pos === 0) chord.forEach(f => tone("sine", f, f, stepMs / 1000 * 8, 0.028));
+          const arp = [0, 1, 2, 3, 2, 1, 2, 3][pos];
+          const n = chord[arp] * 2;
+          tone("triangle", n, n * 1.001, 0.42, 0.05);
+          tone("sine", n * 0.5, n * 0.5, 0.42, 0.016);
           bgmStep++;
-        }, 235);
+        }, stepMs);
       } else if (lStyle === "market") {
         // 晨間市集輕快：彈跳五聲音階＋木琴點綴，活潑不刺耳
         const notes = [

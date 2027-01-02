@@ -139,6 +139,7 @@ function openEquippedItemCard(wearSlot) {
     { label: "生命值", cls: "hp", value: eq.hp ? `+${eq.hp}` : "" },
     { label: "攻擊速度", cls: "aspd", value: eq.aspd ? `+${Math.round(eq.aspd * 100)}%` : "" },
   ].filter(a => a.value);
+  for (const af of (eq.affixes || [])) affixes.push({ label: af.label, cls: af.key, value: `+${af.value}${af.unit || ""}` });
   const affixHtml = affixes.length
     ? affixes.map(a => `<div class="eq-card-row"><span class="eq-card-affix-label">${a.label}</span><span class="eq-card-affix-value eq-affix-${a.cls}">${a.value}</span></div>`).join("")
     : `<div class="eq-card-row"><span class="eq-card-affix-label">無額外屬性</span><span class="eq-card-affix-value">—</span></div>`;

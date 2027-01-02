@@ -2182,6 +2182,8 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
 
 function hitVeinAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false) {
   const t = grid[r]?.[c]; if (!t || t.type !== "vein") return false;
+  if (!Number.isFinite(t.hp) || t.hp <= 0) t.hp = 24;
+  if (!Number.isFinite(t.maxHp) || t.maxHp <= 0) t.maxHp = Math.max(24, t.hp);
   const _atk = getHeroStats().atk;
   const dmg = Math.max(1, Math.round((Number.isFinite(_atk) && _atk > 0 ? _atk : 10) * dmgMult));
   const group = (!skipRage && t.isSpecial) ? getLinkedGroupAt(r, c) : null;
@@ -2234,7 +2236,9 @@ function hitVeinAt(r, c, dmgMult = 1.0, skipRage = false, skipRender = false) {
   if (t.hp <= 0) {
     const lk = t.lockedGroupSize || 1;
     breakTile(r, c, lk >= 2 ? 1 + (lk - 1) * 0.22 : 1.0, lk, false, skipRage);
-    if (!skipRender) renderMineGrid(false); return true;
+    if (!skipRender) renderMineGrid(false);
+    scheduleMergeCheck(480);
+    return true;
   }
   if (!skipRender) renderMineGrid(true); return false;
 }
@@ -2286,6 +2290,7 @@ function handleEnemyKilled(r, c, t) {
         eq.def = boostedEq.def;
         eq.hp = boostedEq.hp;
         eq.aspd = boostedEq.aspd;
+        eq.affixes = boostedEq.affixes;
       }
       const lt = createLootTile("equip", { equip: eq });
       const [br, bc] = bossSlots[i];

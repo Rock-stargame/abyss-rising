@@ -41,7 +41,9 @@ function closeModal(force = false) {
 }
 
 function formatEquipStats(eq) {
-  return [eq.atk ? `攻+${eq.atk}` : "", eq.def ? `防+${eq.def}` : "", eq.hp ? `血+${eq.hp}` : "", eq.aspd ? `速+${Math.round(eq.aspd * 100)}%` : ""].filter(Boolean).join("・") || "無額外屬性";
+  const parts = [eq.atk ? `攻+${eq.atk}` : "", eq.def ? `防+${eq.def}` : "", eq.hp ? `血+${eq.hp}` : "", eq.aspd ? `速+${Math.round(eq.aspd * 100)}%` : ""];
+  for (const af of (eq.affixes || [])) parts.push(`${af.label}+${af.value}${af.unit || ""}`);
+  return parts.filter(Boolean).join("・") || "無額外屬性";
 }
 function calcEquipSellPrice(eq) { return Math.max(8, Math.round(eq.level * 12 * (RARITIES[eq.rarity]?.mult || 1))); }
 function calcEquipPower(eq) { return eq ? Math.round((eq.atk || 0) * 3 + (eq.def || 0) * 2 + (eq.hp || 0) * 0.2 + (eq.aspd || 0) * 80) : 0; }
@@ -2132,6 +2134,7 @@ function startBossTest(idx) {
     level: state.level, exp: state.exp, hp: state.hp, maxHp: state.maxHp,
     equipped: state.equipped, gold: state.gold, maxDepth: state.maxDepth,
     floorProgress: state.floorProgress, bagEquip: state.bagEquip,
+    equippedPet: state.equippedPet, petBag: state.petBag,
   }));
   window.__bossTestActive = true;
   const lv = Math.max(1, Math.min(50, -2 + floorIdx * 6));
@@ -2157,6 +2160,7 @@ window.endBossTest = function() {
   state.level = snap.level; state.exp = snap.exp; state.hp = snap.hp; state.maxHp = snap.maxHp;
   state.equipped = snap.equipped; state.gold = snap.gold; state.maxDepth = snap.maxDepth;
   state.floorProgress = snap.floorProgress; state.bagEquip = snap.bagEquip;
+  state.equippedPet = snap.equippedPet ?? null; state.petBag = snap.petBag ?? [];
   window.__bossTestActive = false;
   window.__bossTestJustEnded = true;
   saveState();

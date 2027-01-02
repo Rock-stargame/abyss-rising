@@ -1,5 +1,5 @@
-const MAX_PLAYER_LEVEL = 60;
 "use strict";
+const MAX_PLAYER_LEVEL = 60;
 
 /* =====================================================================
  *  1. ASSETS & CONSTANTS

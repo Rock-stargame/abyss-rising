@@ -290,22 +290,38 @@ function createEquipmentItem(rawSlot, itemLevel, rarity, customName = null, bonu
   else if (type === "pants")  { eq.def = Math.round(3 * m);   eq.hp = Math.round(20 * m); }
   else if (type === "boots")  { eq.def = Math.round(2 * m);   eq.aspd = Number((0.05 * r.mult).toFixed(2)); eq.hp = Math.round(10 * m); }
   else { eq.atk = Math.round(2.5 * m); eq.def = Math.round(1.5 * m); eq.hp = Math.round(12 * m); eq.aspd = Number((0.02 * r.mult).toFixed(2)); }
-  eq.affixes = rollEquipAffixes(rarity, tier);
+  eq.affixes = rollEquipAffixes(rarity, tier, itemLevel, rawSlot);
   return eq;
 }
-function rollEquipAffixes(rarity, tier) {
-  const countRange = { common: [0,1], uncommon: [0,1], rare: [1,2], epic: [1,2], legendary: [2,3], ancient: [2,3] }[rarity] || [0,1];
-  const count = countRange[0] + Math.floor(Math.random() * (countRange[1] - countRange[0] + 1));
-  const pool = [
-    { key: "critRate", label: "爆擊率", unit: "%", min: 2, max: 8 },
-    { key: "lifesteal", label: "傷害吸血", unit: "%", min: 1, max: 5 },
-    { key: "rageOnHit", label: "受傷增怒", unit: "", min: 1, max: 4 },
-    { key: "dmgReduce", label: "人物減傷", unit: "%", min: 2, max: 7 },
-  ].sort(() => Math.random() - 0.5);
-  const grow = 1 + Math.max(0, (tier || 1) - 1) * 0.08;
-  return pool.slice(0, count).map(a => ({
+function rollEquipAffixes(rarity, tier, itemLevel, rawSlot) {
+  const appearChance = { common: 0.15, uncommon: 0.30, rare: 0.50, epic: 0.70, legendary: 0.85, ancient: 1.0 }[rarity] ?? 0.15;
+  if (Math.random() >= appearChance) return [];
+  const maxCount = { common: 1, uncommon: 1, rare: 2, epic: 2, legendary: 3, ancient: 3 }[rarity] || 1;
+  const count = 1 + Math.floor(Math.random() * maxCount);
+  const slotType = slotToType(rawSlot);
+  const slotPool = {
+    critRate: ["weapon", "helmet", "armor", "ring"],
+    lifesteal: ["weapon", "ring"],
+    dmgReduce: ["helmet", "armor", "pants", "boots"],
+    rageOnHit: ["helmet", "armor", "pants", "boots"],
+    weaponDmgPct: ["gloves"],
+  };
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const lvT = clamp01(((itemLevel || 1) - 1) / 49);
+  const tierT = clamp01(((tier || 1) - 1) / 4);
+  const scaleT = lvT * 0.65 + tierT * 0.35;
+  const lerp = (a, b) => a + (b - a) * scaleT;
+  const defs = [
+    { key: "critRate", label: "爆擊率", unit: "%", lo: lerp(1, 5), hi: lerp(2, 9) },
+    { key: "lifesteal", label: "傷害吸血", unit: "%", lo: lerp(1, 3), hi: lerp(1, 5) },
+    { key: "dmgReduce", label: "人物減傷", unit: "%", lo: lerp(1, 4), hi: lerp(2, 7) },
+    { key: "rageOnHit", label: "受傷增怒", unit: "", lo: lerp(1, 2), hi: lerp(1, 4) },
+    { key: "weaponDmgPct", label: "武器傷害", unit: "%", lo: lerp(3, 12), hi: lerp(5, 20) },
+  ].filter(a => (slotPool[a.key] || []).includes(slotType))
+   .sort(() => Math.random() - 0.5);
+  return defs.slice(0, count).map(a => ({
     key: a.key, label: a.label, unit: a.unit,
-    value: Math.round((a.min + Math.random() * (a.max - a.min)) * grow),
+    value: Math.max(1, Math.round(a.lo + Math.random() * (a.hi - a.lo))),
   }));
 }
 function getDungeonChestRarityWeights() {

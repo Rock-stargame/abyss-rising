@@ -465,7 +465,8 @@ function defaultState() {
   const makeUid = () => "u_" + (uidRef.n++);
   const mkEq = (slot, name, itemLv, rarity, stats) => Object.assign({ uid: makeUid(), slot: slotToType(slot), name, level: itemLv, rarity, atk: 0, def: 0, hp: 0, aspd: 0 }, stats);
   const starterSword = mkEq("weapon", "新手礦鎬短劍", 1, "common", { atk: 4, aspd: 0.02 });
-  const equipped = { weapon: starterSword, helmet: null, armor: null, gloves: null, pants: null, boots: null, ring1: null, ring2: null };
+  const starterArmor = mkEq("armor", "新手皮甲", 1, "common", { def: 3, hp: 15 });
+  const equipped = { weapon: starterSword, helmet: null, armor: starterArmor, gloves: null, pants: null, boots: null, ring1: null, ring2: null };
   let maxHp = 120 + (lv - 1) * 18;
   for (const eq of Object.values(equipped)) if (eq && Number.isFinite(eq.hp)) maxHp += eq.hp;
   maxHp = Math.round(maxHp);
@@ -717,7 +718,7 @@ function getHeroStats() {
   let aspd = 0;
   const pick = getPickaxeBonus();
   atk += pick.atk; aspd += pick.aspd;
-  let critRate = 0.14, lifesteal = 0, rageOnHit = 0, dmgReduce = 0;
+  let critRate = 0.14, lifesteal = 0, rageOnHit = 0, dmgReduce = 0, weaponDmgPct = 0;
   for (const eq of Object.values(state.equipped)) {
     if (!eq) continue;
     maxHp += eq.hp || 0; atk += eq.atk || 0; def += eq.def || 0; aspd += eq.aspd || 0;
@@ -726,16 +727,18 @@ function getHeroStats() {
       else if (af.key === "lifesteal") lifesteal += af.value / 100;
       else if (af.key === "rageOnHit") rageOnHit += af.value;
       else if (af.key === "dmgReduce") dmgReduce += af.value / 100;
+      else if (af.key === "weaponDmgPct") weaponDmgPct += af.value / 100;
     }
   }
   critRate = Math.min(0.65, critRate);
   lifesteal = Math.min(0.20, lifesteal);
   dmgReduce = Math.min(0.50, dmgReduce);
+  atk += Math.round((state.equipped.weapon?.atk || 0) * weaponDmgPct);
   const equippedPet = getEquippedPet();
   if (equippedPet && equippedPet.type === "buff") atk *= 1.20;
   const baseCd = Math.max(0.28, Math.min(1.0, 0.90 / (1 + aspd)));
   const cd = (typeof playerSlowMs !== "undefined" && playerSlowMs > 0) ? Math.min(1.8, baseCd * 1.45) : baseCd;
-  return { maxHp: Math.round(maxHp), atk: Math.round(atk), def: Math.round(def), aspd, cd, critRate, lifesteal, rageOnHit, dmgReduce };
+  return { maxHp: Math.round(maxHp), atk: Math.round(atk), def: Math.round(def), aspd, cd, critRate, lifesteal, rageOnHit, dmgReduce, weaponDmgPct };
 }
 function getCurrentProgressFloor() {
   let best = 0;

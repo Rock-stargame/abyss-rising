@@ -40,6 +40,10 @@ function closeModal(force = false) {
   if (inGame) updateHUD(); else renderLobby();
 }
 
+function renderEquipReqLvHTML(eq) {
+  const ok = state.level >= getEquipTierReqLv(eq);
+  return `<span style="color:${ok ? '#86efac' : '#f87171'};font-weight:900;">Lv.${eq.level}${ok ? '' : '・等級不足'}</span>`;
+}
 function formatEquipStats(eq) {
   const parts = [eq.atk ? `攻+${eq.atk}` : "", eq.def ? `防+${eq.def}` : "", eq.hp ? `血+${eq.hp}` : "", eq.aspd ? `速+${Math.round(eq.aspd * 100)}%` : ""];
   for (const af of (eq.affixes || [])) parts.push(`${af.label}+${af.value}${af.unit || ""}`);
@@ -130,41 +134,77 @@ function closeEquippedItemCard() {
   const ov = document.getElementById("equipped-item-overlay");
   if (ov) ov.remove();
 }
+
+function openEquipItemCard(eq, opts = {}) {
+  if (!eq) return;
+  closeEquippedItemCard();
+  const rarity = RARITIES[eq.rarity] || RARITIES.common;
+  const lines = [
+    eq.atk ? `攻擊力：${eq.atk}` : "", eq.def ? `防禦力：${eq.def}` : "",
+    eq.hp ? `生命值：${eq.hp}` : "", eq.aspd ? `攻擊速度：${Math.round(eq.aspd * 100)}%` : "",
+    ...(eq.affixes || []).map(af => `+${af.value}${af.unit || ""} ${af.label}`),
+  ].filter(Boolean);
+  const unmet = state.level < getEquipTierReqLv(eq);
+  const ov = document.createElement("div");
+  ov.id = "equipped-item-overlay"; ov.className = "eq-card-overlay";
+  ov.innerHTML = `<div class="eq-card" data-rarity="${eq.rarity}" style="--eq-rarity-color:${rarity.color};">
+    <button type="button" class="eq-card-close" onclick="closeEquippedItemCard()">×</button>
+    <div class="eq-card-art">${renderEquipIconHTML(eq, "eq-card-img", 128)}</div>
+    <div class="eq-card-name r-${eq.rarity}">${eq.name}</div>
+    <div style="text-align:center;font-weight:900;color:${unmet ? '#f87171' : '#d8c4b0'};">Lv.${eq.level}${unmet ? '・等級不足' : ''}</div>
+    <div class="eq-card-affixes">${lines.map(t => `<div class="eq-card-line">${t}</div>`).join("") || '<div class="eq-card-line">無額外屬性</div>'}
+      <div class="eq-card-line eq-card-power">戰力評分 ${calcEquipPower(eq)}</div>
+    </div>
+    ${opts.extraHtml || ""}
+    ${opts.showCompare ? renderEquipCompareHTML(eq) : ""}
+    <div class="eq-card-actions">${opts.actionsHtml || '<button type="button" class="btn-secondary" onclick="closeEquippedItemCard()">關閉</button>'}</div>
+  </div>`;
+  ov.addEventListener("click", e => { if (e.target === ov) closeEquippedItemCard(); });
+  document.body.appendChild(ov);
+}
+function openBagEquipCard(uid, tab) {
+  const eq = state.bagEquip.find(x => x.uid === uid); if (!eq) return;
+  if (eq.isNew) { delete eq.isNew; saveState(); }
+  const isRing = slotToType(eq.slot) === "ring";
+  const wearBtns = isRing
+    ? `<button type="button" class="btn-primary" onclick="closeEquippedItemCard();quickEquipFromBag('${uid}','${tab}','ring1')">左戒</button><button type="button" class="btn-primary" onclick="closeEquippedItemCard();quickEquipFromBag('${uid}','${tab}','ring2')">右戒</button>`
+    : `<button type="button" class="btn-primary" onclick="closeEquippedItemCard();quickEquipFromBag('${uid}','${tab}')">穿戴</button>`;
+  openEquipItemCard(eq, { showCompare: true, actionsHtml: wearBtns +
+    (!inGame ? `<button type="button" class="btn-secondary" onclick="closeEquippedItemCard();sellEquip('${uid}',true)">出售</button>` : "") +
+    `<button type="button" class="btn-secondary" onclick="closeEquippedItemCard()">關閉</button>` });
+}
+function openSelectEquipCard(uid, wearSlot) {
+  selectedEquipCandUid = uid;
+  const eq = state.bagEquip.find(x => x.uid === uid); if (!eq) return;
+  if (eq.isNew) { delete eq.isNew; saveState(); }
+  openEquipItemCard(eq, { showCompare: true, wearSlot, actionsHtml:
+    `<button type="button" class="btn-primary" onclick="closeEquippedItemCard();equipItem('${uid}','${wearSlot}')">穿戴此裝備</button><button type="button" class="btn-secondary" onclick="closeEquippedItemCard()">關閉</button>` });
+}
+function openMerchantEquipCard(uid) {
+  const eq = state.bagEquip.find(x => x.uid === uid); if (!eq) return;
+  openEquipItemCard(eq, { showCompare: true, actionsHtml:
+    `<button type="button" class="btn-primary" onclick="closeEquippedItemCard();sellEquip('${uid}',true)">販賣此裝備</button><button type="button" class="btn-secondary" onclick="closeEquippedItemCard()">關閉</button>` });
+}
+function openSalvageEquipCard(uid) {
+  const eq = state.bagEquip.find(x => x.uid === uid); if (!eq) return;
+  const y = getEquipSalvageYield(eq);
+  const yieldTxt = (y.yields || []).map(v => `${getMatName(v.ingotId)}×${v.qty}`).join("、");
+  openEquipItemCard(eq, { showCompare: true,
+    extraHtml: `<div class="eq-card-line">分解可得：${yieldTxt}</div>`,
+    actionsHtml: `<button type="button" class="btn-primary" onclick="salvageEquip('${uid}','salvage');closeEquippedItemCard()">${eq.rarity === "ancient" ? "⚠️ 確認拆解遠古裝備" : "拆解此裝備"}</button><button type="button" class="btn-secondary" onclick="closeEquippedItemCard()">關閉</button>` });
+}
+function openWarehouseEquipCard(src, uid) {
+  const list = src === "bag" ? state.bagEquip : (state.warehouseEquip || []);
+  const eq = list.find(x => x.uid === uid); if (!eq) return;
+  openEquipItemCard(eq, { showCompare: true, actionsHtml:
+    `<button type="button" class="btn-primary" onclick="closeEquippedItemCard();transferWarehouseItem('${src}','equip','${uid}',1)">${src === "bag" ? "存入倉庫" : "領取至背包"}</button><button type="button" class="btn-secondary" onclick="closeEquippedItemCard()">關閉</button>` });
+}
+
 function openEquippedItemCard(wearSlot) {
   const eq = state.equipped[wearSlot];
   if (!eq) { selectedEquipCandUid = null; openEquipSelectModal(wearSlot); return; }
-  closeEquippedItemCard();
-  const rarity = RARITIES[eq.rarity] || RARITIES.common;
-  const affixes = [
-    { label: "攻擊力", cls: "atk", value: eq.atk ? `+${eq.atk}` : "" },
-    { label: "防禦力", cls: "def", value: eq.def ? `+${eq.def}` : "" },
-    { label: "生命值", cls: "hp", value: eq.hp ? `+${eq.hp}` : "" },
-    { label: "攻擊速度", cls: "aspd", value: eq.aspd ? `+${Math.round(eq.aspd * 100)}%` : "" },
-  ].filter(a => a.value);
-  for (const af of (eq.affixes || [])) affixes.push({ label: af.label, cls: af.key, value: `+${af.value}${af.unit || ""}` });
-  const affixHtml = affixes.length
-    ? affixes.map(a => `<div class="eq-card-row"><span class="eq-card-affix-label">${a.label}</span><span class="eq-card-affix-value eq-affix-${a.cls}">${a.value}</span></div>`).join("")
-    : `<div class="eq-card-row"><span class="eq-card-affix-label">無額外屬性</span><span class="eq-card-affix-value">—</span></div>`;
-  const reqLv = getEquipTierReqLv(eq);
-  const reqUnmet = state.level < reqLv;
-  const ov = document.createElement("div");
-  ov.id = "equipped-item-overlay";
-  ov.className = "eq-card-overlay";
-  ov.innerHTML = `<div class="eq-card" data-rarity="${eq.rarity}" role="dialog" aria-modal="true" aria-label="${eq.name}" style="--eq-rarity-color:${rarity.color};">
-    <button type="button" class="eq-card-close" aria-label="關閉" onclick="closeEquippedItemCard()">×</button>
-    <div class="eq-card-art">${renderEquipIconHTML(eq, "eq-card-img", 128)}</div>
-    <div class="eq-card-name r-${eq.rarity}">${eq.name}</div>
-    <div class="eq-card-affixes">${affixHtml}
-      <div class="eq-card-row eq-card-power"><span class="eq-card-affix-label">戰力評分</span><span class="eq-card-affix-value eq-affix-power">${calcEquipPower(eq)}</span></div>
-    </div>
-    <div class="eq-card-actions">
-      <button type="button" class="btn-secondary" onclick="closeEquippedItemCard();unequipSlot('${wearSlot}')">卸下</button>
-      <button type="button" class="btn-primary" onclick="closeEquippedItemCard();selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">更換裝備</button>
-      <button type="button" class="btn-secondary" onclick="closeEquippedItemCard()">關閉</button>
-    </div>
-  </div>`;
-  ov.addEventListener("click", (e) => { if (e.target === ov) closeEquippedItemCard(); });
-  document.body.appendChild(ov);
+  openEquipItemCard(eq, { wearSlot, actionsHtml:
+    `<button type="button" class="btn-secondary" onclick="closeEquippedItemCard();unequipSlot('${wearSlot}')">卸下</button><button type="button" class="btn-primary" onclick="closeEquippedItemCard();selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">更換裝備</button><button type="button" class="btn-secondary" onclick="closeEquippedItemCard()">關閉</button>` });
 }
 
 /* ---- Character Modal ---- */
@@ -200,7 +240,7 @@ function openCharModal(tab = "equip") {
   const slotCard = (wearSlot) => {
     const eq = state.equipped[wearSlot], lbl = WEAR_SLOT_NAMES[wearSlot];
     if (!eq) return `<button class="equip-slot" onclick="selectedEquipCandUid=null;openEquipSelectModal('${wearSlot}')">${SLOT_LINE_SVGS[wearSlot] || ""}<div class="s-label" style="opacity:0.65;">${lbl}</div><div class="s-lv" style="opacity:0.42;">未裝備</div></button>`;
-    return `<button class="equip-slot" data-rarity="${eq.rarity}" aria-label="查看${lbl}：${eq.name}" onclick="openEquippedItemCard('${wearSlot}')">${renderEquipIconHTML(eq, "equip-slot-img", 42)}<div class="s-name r-${eq.rarity}">${eq.name}</div></button>`;
+    return `<button class="equip-slot" data-rarity="${eq.rarity}" aria-label="查看${lbl}：${eq.name}" onclick="openEquippedItemCard('${wearSlot}')">${renderEquipIconHTML(eq, "equip-slot-img", 42)}<div class="s-name r-${eq.rarity}">${eq.name}</div><div class="s-lv" style="color:${state.level < getEquipTierReqLv(eq) ? '#f87171' : '#d8c4b0'};">Lv.${eq.level}</div></button>`;
   };
   const petSlotCard = () => {
     const pet = getEquippedPet();
@@ -302,7 +342,7 @@ function openEquipSelectModal(wearSlot) {
   if (!selectedEquipCandUid || !cands.some(x => x.uid === selectedEquipCandUid)) selectedEquipCandUid = cands[0]?.uid || null;
   const selEq = cands.find(x => x.uid === selectedEquipCandUid) || null;
   if (selEq && selEq.isNew) { delete selEq.isNew; saveState(); }
-  const gridHtml = cands.map(eq => renderSlotButtonHTML({ kind: "equip", equip: eq }, eq.uid === selectedEquipCandUid, `selectedEquipCandUid='${eq.uid}';openEquipSelectModal('${wearSlot}')`)).join("") + padEmptySlotsHtml(cands.length, Math.max(5, Math.ceil(cands.length / 5) * 5));
+  const gridHtml = cands.map(eq => renderSlotButtonHTML({ kind: "equip", equip: eq }, eq.uid === selectedEquipCandUid, `selectedEquipCandUid='${eq.uid}';openSelectEquipCard('${eq.uid}','${wearSlot}')`)).join("") + padEmptySlotsHtml(cands.length, Math.max(5, Math.ceil(cands.length / 5) * 5));
   const detailHtml = !selEq
     ? `<div class="inv-detail-empty">背包內無可裝備的「${ITEM_TYPES[reqType]}」。</div>`
     : `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${selEq.rarity}">${selEq.name}${state.level < getEquipTierReqLv(selEq) ? ` <span style="color:#f87171;font-size:11px;font-weight:900;">(需Lv.${getEquipTierReqLv(selEq)})</span>` : ""}</div><div class="inv-detail-sub">${RARITIES[selEq.rarity]?.name || ""}・${ITEM_TYPES[reqType]}・${renderEquipReqLvHTML(selEq)}・${formatEquipStats(selEq)}</div></div></div>
@@ -423,7 +463,7 @@ function openBagModal(tab = "all") {
     : tab === "relics"
     ? `<div style="font-size:11px;color:#e9d5ff;background:rgba(168,85,247,0.14);border:1px solid #7e22ce;border-radius:9px;padding:6px 9px;">ℹ️ 遺物欄僅供檢視；如需修復古代遺物，請前往村莊 <b>鍛造 → 修復</b> 分頁。</div>` : "";
   const totalShow = tab === "all" ? BAG_MAX_SLOTS : Math.max(10, Math.ceil(entries.length / 5) * 5);
-  const gridHtml = entries.map(e => renderSlotButtonHTML(e, String(e.key) === String(selectedBagKey), "selectedBagKey='" + String(e.key).replace(/'/g, "\\'") + "';openBagModal('" + tab + "')")).join("") + padEmptySlotsHtml(entries.length, totalShow);
+  const gridHtml = entries.map(e => renderSlotButtonHTML(e, String(e.key) === String(selectedBagKey), e.kind === "equip" ? `openBagEquipCard('${e.equip.uid}','${tab}')` : "selectedBagKey='" + String(e.key).replace(/'/g, "\\'") + "';openBagModal('" + tab + "')")).join("") + padEmptySlotsHtml(entries.length, totalShow);
 
   let detailHtml = `<div class="inv-detail-empty">點選上方格子查看物品資訊與操作</div>`;
   if (sel) {
@@ -433,12 +473,12 @@ function openBagModal(tab = "all") {
       const canEquip = state.level >= reqLv;
       const disAttr = canEquip ? "" : 'disabled title="等級不足，無法裝備"';
       const equipBtns = bothRings
-        ? `<button class="btn-primary" ${disAttr} onclick="quickEquipFromBag('${eq.uid}','${tab}','ring1')">${canEquip ? "換到戒槽1" : `需Lv.${reqLv}`}</button><button class="btn-primary" ${disAttr} onclick="quickEquipFromBag('${eq.uid}','${tab}','ring2')">${canEquip ? "換到戒槽2" : `需Lv.${reqLv}`}</button>`
-        : `<button class="btn-primary" ${disAttr} onclick="quickEquipFromBag('${eq.uid}','${tab}')">${canEquip ? "裝備" : `需 Lv.${reqLv}（等級不足）`}</button>`;
+        ? `<button class="btn-primary" ${disAttr} onclick="quickEquipFromBag('${eq.uid}','${tab}','ring1')">${canEquip ? "換到戒槽1" : `Lv.${reqLv}・等級不足`}</button><button class="btn-primary" ${disAttr} onclick="quickEquipFromBag('${eq.uid}','${tab}','ring2')">${canEquip ? "換到戒槽2" : `Lv.${reqLv}・等級不足`}</button>`
+        : `<button class="btn-primary" ${disAttr} onclick="quickEquipFromBag('${eq.uid}','${tab}')">${canEquip ? "裝備" : `Lv.${reqLv}・等級不足`}</button>`;
       const sellActionHtml = inGame
         ? ""
         : `<button class="btn-secondary" onclick="sellEquip('${eq.uid}',false,'${tab}')">出售</button>`;
-      detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name} <span style="color:${state.level < getEquipTierReqLv(eq) ? '#f87171' : '#86efac'};font-size:12px;font-weight:900;margin-left:4px;">Lv.${getEquipTierReqLv(eq)}${state.level < getEquipTierReqLv(eq) ? '・等級不足' : ''}</span></div><div class="inv-detail-sub">${RARITIES[eq.rarity]?.name || ""}・${ITEM_TYPES[slotToType(eq.slot)]}・${renderEquipReqLvHTML(eq)}・${formatEquipStats(eq)}</div>${inGame ? "" : `<div class="inv-detail-sub" style="color:#fde047;">出售價格：💰 ${calcEquipSellPrice(eq)}</div>`}</div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipBtns}${sellActionHtml}</div>`;
+      detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${eq.rarity}">${renderEquipIconHTML(eq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${eq.rarity}">${eq.name} <span style="color:${state.level < getEquipTierReqLv(eq) ? '#f87171' : '#86efac'};font-size:12px;font-weight:900;margin-left:4px;">Lv.${eq.level}${state.level < getEquipTierReqLv(eq) ? '・等級不足' : ''}</span></div><div class="inv-detail-sub">${RARITIES[eq.rarity]?.name || ""}・${ITEM_TYPES[slotToType(eq.slot)]}・${renderEquipReqLvHTML(eq)}・${formatEquipStats(eq)}</div>${inGame ? "" : `<div class="inv-detail-sub" style="color:#fde047;">出售價格：💰 ${calcEquipSellPrice(eq)}</div>`}</div></div>${renderEquipCompareHTML(eq)}<div class="inv-detail-actions">${equipBtns}${sellActionHtml}</div>`;
     } else if (sel.kind === "potion") {
       const p = sel.potion;
       detailHtml = `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${p.rarity}">${renderPotionSVG(p.id, 36)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${p.rarity}">${p.name} ×${sel.qty}</div><div class="inv-detail-sub">立即恢復 40% 生命（${getPotionHealAmount()} HP・上限 ${POTION_MAX_CARRY} 瓶）</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="usePotionFromBag('${p.id}','${tab}')">使用 1 瓶</button></div>`;
@@ -536,7 +576,7 @@ function openWarehouseModal() {
     <div class="inv-scroll-wrap"><div class="inv-grid">${bagGrid}</div></div>`);
 }
 function onWarehouseSlotClick(key) {
-  if (!whQuickTransfer) { selectedWhKey = key; openWarehouseModal(); return; }
+  if (!whQuickTransfer) { selectedWhKey = key; const _e = [...buildContainerEntries(true), ...buildContainerEntries(false)].find(x => x.key === key); if (_e && _e.kind === "equip") { openWarehouseEquipCard(_e.src, _e.equip.uid); return; } openWarehouseModal(); return; }
   const entry = [...buildContainerEntries(true), ...buildContainerEntries(false)].find(e => e.key === key); if (!entry) return;
   if (entry.kind === "equip") transferWarehouseItem(entry.src, "equip", entry.equip.uid, 1);
   else if (entry.kind === "relic") transferWarehouseItem(entry.src, "relic", entry.relic.uid, 1);
@@ -656,8 +696,8 @@ function openMerchantModal(tab = "equip") {
   const totalGold = matched.reduce((s, eq) => s + calcEquipSellPrice(eq), 0);
   if (!selectedMerchKey || !state.bagEquip.some(x => x.uid === selectedMerchKey)) selectedMerchKey = state.bagEquip[0]?.uid || null;
   const selEq = state.bagEquip.find(x => x.uid === selectedMerchKey) || null;
-  const gridHtml = state.bagEquip.map(eq => renderSlotButtonHTML({ kind: "equip", equip: eq }, eq.uid === selectedMerchKey, `selectedMerchKey='${eq.uid}';openMerchantModal('equip')`)).join("") + padEmptySlotsHtml(state.bagEquip.length, BAG_MAX_SLOTS);
-  const detailHtml = !selEq ? `<div class="inv-detail-empty">背包內沒有可販賣的裝備。</div>` : `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${selEq.rarity}">${selEq.name}</div><div class="inv-detail-sub">收購價 <b style="color:#fde047;">${calcEquipSellPrice(selEq)}</b> 金幣・${formatEquipStats(selEq)}</div></div></div><div class="inv-detail-actions"><button class="btn-primary" onclick="sellEquip('${selEq.uid}',true)">販賣此裝備</button></div>`;
+  const gridHtml = state.bagEquip.map(eq => renderSlotButtonHTML({ kind: "equip", equip: eq }, eq.uid === selectedMerchKey, `selectedMerchKey='${eq.uid}';openMerchantEquipCard('${eq.uid}')`)).join("") + padEmptySlotsHtml(state.bagEquip.length, BAG_MAX_SLOTS);
+  const detailHtml = !selEq ? `<div class="inv-detail-empty">背包內沒有可販賣的裝備。</div>` : `<div class="inv-detail-top"><div class="inv-detail-icon r-border-${selEq.rarity}">${renderEquipIconHTML(selEq, "inv-slot-img", 30)}</div><div class="inv-detail-info"><div class="inv-detail-title r-${selEq.rarity}">${selEq.name}</div><div class="inv-detail-sub">收購價 <b style="color:#fde047;">${calcEquipSellPrice(selEq)}</b> 金幣・${formatEquipStats(selEq)}</div></div></div>${renderEquipCompareHTML(selEq)}<div class="inv-detail-actions"><button class="btn-primary" onclick="sellEquip('${selEq.uid}',true)">販賣此裝備</button></div>`;
   showModal("村莊商人・裝備收購", `<div style="background:rgba(127,29,29,0.22);border:1px solid #9f1239;border-radius:12px;padding:9px;display:flex;flex-direction:column;gap:7px;"><div style="font-size:11.5px;font-weight:800;color:#fecdd3;">⚡ 一鍵販賣某品質以下（不含穿戴中與遠古裝備）</div><div class="chip-row">${bulkTiers.map(([ord, lbl]) => `<button class="filter-chip sell-chip ${merchantSellRarityMax===ord?"active":""}" onclick="merchantSellRarityMax=${ord};openMerchantModal('equip')">${lbl}</button>`).join("")}</div>${merchantSellRarityMax >= 0 ? `<button class="btn-danger" ${matched.length?"":"disabled"} onclick="confirmBulkSell(${merchantSellRarityMax})">一鍵販賣 ${matched.length} 件（+${totalGold} 金幣）</button>` : ""}</div><div class="inv-grid">${gridHtml}</div><div class="inv-detail-panel">${detailHtml}</div>`, tabsHtml);
 }
 function sellMat(kind, id, qty) {
@@ -799,7 +839,7 @@ function startSlotForge() {
 
   let eq = null;
   if (success) {
-    eq = createEquipmentItem(forgeSlot, eqLv, meta.rarity, `${RARITIES[meta.rarity].name}${meta.name.replace("錠","")}${FORGE_SLOTS.find(s=>s.id===forgeSlot)?.name || "裝備"}`);
+    eq = createEquipmentItem(forgeSlot, eqLv, meta.rarity);
     eq.isNew = true;
     state.bagEquip.push(eq);
     state.unreadBag = (state.unreadBag || 0) + 1;
@@ -1028,7 +1068,7 @@ function openForgeModal(tab = "ores") {
     const gridHtml = list.map(eq => {
       const key = "eq_" + eq.uid;
       const tier = getEquipTier(eq);
-      return `<button type="button" class="inv-slot r-border-${eq.rarity} ${key === selectedForgeKey ? "is-selected" : ""}" data-rarity="${eq.rarity}" onclick="selectedForgeKey='${key}';openForgeModal('salvage')">${renderEquipIconHTML(eq, "inv-slot-img", 30)}<span class="inv-lv">T${tier}</span></button>`;
+      return `<button type="button" class="inv-slot r-border-${eq.rarity} ${key === selectedForgeKey ? "is-selected" : ""}" data-rarity="${eq.rarity}" onclick="selectedForgeKey='${key}';openSalvageEquipCard('${eq.uid}')">${renderEquipIconHTML(eq, "inv-slot-img", 30)}<span class="inv-lv">T${tier}</span></button>`;
     }).join("") + padEmptySlotsHtml(list.length, Math.max(10, Math.ceil(list.length / 5) * 5));
 
     let detailHtml = `<div class="inv-detail-empty">背包內沒有可分解的裝備。</div>`;
@@ -1106,7 +1146,7 @@ function repairRelicFromForge(uid) {
   for (const [k, v] of Object.entries(cost.mats)) consumeMat(k, v);
   state.relics.splice(idx, 1);
 
-  const eq = createEquipmentItem(slotToType(rel.slot), rel.itemLevel, "ancient", `遠古・${rel.name.split("（")[0]}`);
+  const eq = createEquipmentItem(slotToType(rel.slot), rel.itemLevel, "ancient", rel.name.split("（")[0]);
   // 遠古遺物修復數值總幅 30% 浮動（±15%，即 85%～115%），每項屬性獨立隨機
   const rollAncientVariance = () => 0.85 + Math.random() * 0.30;
   if (eq.atk > 0) eq.atk = Math.max(1, Math.round(eq.atk * rollAncientVariance()));
@@ -1650,10 +1690,10 @@ window.addEventListener("error", function(e) {
               </svg>
             </div>
             <div class="bs-item-name" style="color:${rCol};">${eq.name}</div>
-            <div style="font-size:11.5px;color:#fed7aa;font-weight:800;">${rObj.name}品質・${renderEquipReqLvHTML(eq, "需角色 Lv.")}</div>
+            <div style="font-size:11.5px;color:#fed7aa;font-weight:800;">${rObj.name}品質・${renderEquipReqLvHTML(eq)}</div>
             <div class="bs-stats-grid">${statTiles}</div>
             <div style="display:flex;gap:8px;width:100%;margin-top:6px;position:relative;z-index:3;">
-              <button class="btn-secondary" style="flex:1;padding:10px;" ${canEq ? "" : "disabled"} onclick="equipItem('${eq.uid}',null,true);closeForgeAnimOverlay()">${canEq ? "立即穿戴" : `需Lv.${reqLv}`}</button>
+              <button class="btn-secondary" style="flex:1;padding:10px;" ${canEq ? "" : "disabled"} onclick="equipItem('${eq.uid}',null,true);closeForgeAnimOverlay()">${canEq ? "立即穿戴" : `Lv.${reqLv}・等級不足`}</button>
               <button class="btn-primary" style="flex:1.15;padding:10px;" onclick="closeForgeAnimOverlay()">收入背包</button>
             </div>
           </div>`;
@@ -1739,7 +1779,7 @@ window.addEventListener("error", function(e) {
       const selEq = list.find(x => "eq_" + x.uid === selectedForgeKey) || null;
       const gridHtml = list.map(eq => {
         const key = "eq_" + eq.uid;
-        return `<button type="button" class="inv-slot r-border-${eq.rarity} ${key === selectedForgeKey ? "is-selected" : ""}" data-rarity="${eq.rarity}" onclick="selectedForgeKey='${key}';salvageConfirmUid=null;openForgeModal('salvage')">${renderEquipIconHTML(eq, "inv-slot-img", 30)}<span class="inv-lv">T${getEquipTier(eq)}</span></button>`;
+        return `<button type="button" class="inv-slot r-border-${eq.rarity} ${key === selectedForgeKey ? "is-selected" : ""}" data-rarity="${eq.rarity}" onclick="selectedForgeKey='${key}';salvageConfirmUid=null;openSalvageEquipCard('${eq.uid}')">${renderEquipIconHTML(eq, "inv-slot-img", 30)}<span class="inv-lv">T${getEquipTier(eq)}</span></button>`;
       }).join("") + padEmptySlotsHtml(list.length, Math.max(10, Math.ceil(list.length / 5) * 5));
       let detailHtml = `<div class="inv-detail-empty">沒有可拆解的未穿戴裝備。</div>`;
       if (selEq) {
@@ -2008,7 +2048,7 @@ window.addEventListener("error", function(e) {
     const tabUsed = countBagTabUsedSlots(tab);
     const tabCapTitle = tab === "equip" ? "⚔️ 裝備容量" : tab === "props" ? "🧪 道具容量" : "🏺 遺物容量";
     const totalShow = Math.max(BAG_MAX_SLOTS, Math.ceil(entries.length / 5) * 5);
-    const gridHtml = entries.map(e => renderSlotButtonHTML(e, e.key === selectedBagKey, `selectedBagKey='${e.key}';openBagModal('${tab}')`)).join("") + padEmptySlotsHtml(entries.length, totalShow);
+    const gridHtml = entries.map(e => renderSlotButtonHTML(e, e.key === selectedBagKey, e.kind === "equip" ? `selectedBagKey='${e.key}';openBagEquipCard('${e.equip.uid}','${tab}')` : `selectedBagKey='${e.key}';openBagModal('${tab}')`)).join("") + padEmptySlotsHtml(entries.length, totalShow);
 
     let detailHtml = `<div class="inv-detail-empty">點選上方格子查看物品資訊與操作</div>`;
     if (sel) {
@@ -2016,7 +2056,7 @@ window.addEventListener("error", function(e) {
         const eq = sel.equip;
         const reqLv = getEquipTierReqLv(eq);
         const lvOk = state.level >= reqLv;
-        const reqLvTag = `<span style="color:${lvOk ? '#d8c4b0' : '#f87171'};font-size:12px;font-weight:900;margin-left:6px;">需Lv.${reqLv}</span>`;
+        const reqLvTag = `<span style="color:${lvOk ? '#d8c4b0' : '#f87171'};font-size:12px;font-weight:900;margin-left:6px;">Lv.${reqLv}</span>`;
         const isRing = slotToType(eq.slot) === "ring";
         const equipActionHtml = isRing
           ? `<button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','equip','ring1')">左戒</button><button class="btn-primary" onclick="quickEquipFromBag('${eq.uid}','equip','ring2')">右戒</button>`

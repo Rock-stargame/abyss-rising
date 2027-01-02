@@ -3007,3 +3007,12 @@
   }
 
   .talisman-particle, .talisman-ghost, .talisman-big { animation: none !important; }
+
+/* eq-card centered stack */
+.eq-card-affixes{text-align:center;}
+.eq-card-line{text-align:center;padding:2px 4px;line-height:1.5;border-bottom:none;}
+.eq-card-power{margin-top:6px;font-weight:900;}
+
+.boss-corner-crown{position:absolute;top:2px;right:2px;width:26px;height:26px;z-index:6;pointer-events:none;}
+.boss-corner-crown.is-tile{width:18px;height:18px;top:0;right:0;}
+.boss-corner-crown svg{width:100%;height:100%;display:block;}

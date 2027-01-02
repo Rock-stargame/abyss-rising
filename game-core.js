@@ -269,6 +269,46 @@ function getRelicRepairCost(itemLevel) {
   if (itemLevel <= 24) return { gold: 310 + itemLevel * 18, mats: { goldIngot: 3, bloodIngot: 3 } };
   return { gold: 480 + itemLevel * 22, mats: { mithrilIngot: 4, bloodIngot: 3, goldIngot: 2 } };
 }
+
+const EQUIP_TIER_BASE_NAMES = {
+  weapon: ["礦刃","長劍","重斧","裂地戟","巨刃"],
+  helmet: ["礦帽","鐵盔","鋼冠","戰盔","皇冠"],
+  armor: ["皮甲","鎖甲","胸甲","板甲","皇家之鎧"],
+  gloves: ["皮套","護手","戰爪","臂甲","神拳"],
+  pants: ["護腿","鐵褲","脛甲","戰腿","龍鱗腿"],
+  boots: ["礦靴","疾靴","鐵靴","影靴","穹空靴"],
+  ring: ["銅戒","銀戒","曜金戒","血晶戒","星穹戒"],
+};
+const EQUIP_ADJECTIVES = {
+  common: ["粗製","斑駁","簡陋","沉穩","樸實","舊式","厚木","鈍鐵"],
+  uncommon: ["鋒利","堅固","耐磨","靈巧","精工","紮實","銳角","護身"],
+  rare: ["淬火","秘紋","銳利","厚重","寒芒","裂石","銀光","破風"],
+  epic: ["狂怒","破軍","耀金","凜冽","噬鋼","震岳","霜刃","鎮魂"],
+  legendary: ["滅世","熾焰","裁決","神鑄","雷鳴","天罰","星裂","焚界"],
+  ancient: ["殘忍","勇猛","霸王","噬淵","不朽","皇權","寂滅","萬劫","天穹","逆命"],
+};
+const recentAdjHistory = [];
+function pickEquipmentAdjective(rarity) {
+  const pool = EQUIP_ADJECTIVES[rarity] || EQUIP_ADJECTIVES.common;
+  const avail = pool.filter(a => !recentAdjHistory.includes(a));
+  const pickFrom = avail.length ? avail : pool;
+  const adj = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+  recentAdjHistory.push(adj);
+  if (recentAdjHistory.length > 4) recentAdjHistory.shift();
+  return adj;
+}
+function buildEquipmentName(type, tier, rarity, customName = null) {
+  const baseNames = EQUIP_TIER_BASE_NAMES[type] || EQUIP_TIER_BASE_NAMES.weapon;
+  let base = baseNames[Math.max(0, Math.min(4, (tier || 1) - 1))];
+  if (customName) {
+    const cleaned = String(customName).replace(/^遠古[•・]/, "").trim();
+    if (rarity === "ancient" && cleaned && !baseNames.includes(cleaned)) base = cleaned;
+    else if (rarity !== "ancient" && cleaned) return cleaned;
+  }
+  const adj = pickEquipmentAdjective(rarity);
+  return rarity === "ancient" ? `遠古•${adj}${base}` : `${adj}${base}`;
+}
+
 function createEquipmentItem(rawSlot, itemLevel, rarity, customName = null, bonusMult = 1.0) {
   itemLevel = Math.max(1, Math.min(MAX_PLAYER_LEVEL, Math.round(Number(itemLevel) || 1)));
   const type = slotToType(rawSlot), r = RARITIES[rarity] || RARITIES.common;
@@ -282,7 +322,7 @@ function createEquipmentItem(rawSlot, itemLevel, rarity, customName = null, bonu
     ring: ["銅戒","銀戒","曜金戒","血晶戒","星穹戒"],
   };
   const pool = names[type] || names.weapon;
-  const eq = { uid: nextUid(), slot: type, name: customName || `${r.name}${pool[Math.floor(Math.random() * pool.length)]}`, level: itemLevel, rarity, atk: 0, def: 0, hp: 0, aspd: 0 };
+  const eq = { uid: nextUid(), slot: type, name: buildEquipmentName(type, tier, rarity, customName), level: itemLevel, rarity, atk: 0, def: 0, hp: 0, aspd: 0 };
   if (type === "weapon") { eq.atk = Math.round(7 * m); eq.aspd = Number((0.03 * r.mult).toFixed(2)); }
   else if (type === "helmet") { eq.def = Math.round(2.5 * m); eq.hp = Math.round(16 * m); }
   else if (type === "armor")  { eq.def = Math.round(4 * m);   eq.hp = Math.round(28 * m); }
@@ -653,7 +693,7 @@ function generateMineGrid(forceChest = false) {
     grid[br + 1][bc] = { type: "monster", isBossPart: true, anchorRow: br, anchorCol: bc, id: boss.id };
     grid[br + 1][bc + 1] = { type: "monster", isBossPart: true, anchorRow: br, anchorCol: bc, id: boss.id };
     initialMonsterBudget = Math.max(0, DUNGEON_INIT_MONSTER_CAP - 1);
-    showBossIntro(boss.name, boss.lv);
+    showBossIntro("!!!!!", boss.lv);
   }
 
   const freeCells = [];
@@ -850,8 +890,9 @@ function renderBossOverlay() {
     ? `<div class="gate-boss-art boss-tier-gate ${_sizeCls} ${_gate.cssClass} ${gateBossImgReady[_gate.depth] ? "has-img" : ""}" aria-hidden="true"><span class="gate-boss-core"></span><img class="gate-boss-img" src="${(anc.t.isCastingSkill && _gate.skillImg) ? _gate.skillImg : _gate.img}" alt="" draggable="false" onload="this.parentElement.classList.add('has-img')" onerror="this.remove()" /></div>`
     : anc.t.isBig2x2
     ? `<div class="monster-wrap" style="width:86%;height:86%;">${renderMonsterSVG(anc.t.monsterId, anc.t.tier, !!anc.t.isMiniBoss)}</div>`
-    : renderBossSVG();
+    : `<img class="gate-boss-img" src="https://i.ibb.co/LXksR1ZL/image.png" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain;" onerror="this.remove()" />`;
   return `${targetHtml}<div id="boss-dom-${anc.t.id}" class="boss-entity ${_gate ? "boss-tier-gate" : "boss-tier-world"} ${_sizeCls} ${isTgt ? "is-targeted" : ""} ${anc.t.leapTelegraphed ? "is-leap-crouch" : ""} ${anc.t.gatePhase === 2 ? "is-phase2 boss-phase-2" : ""}" style="left:${rc.x}px;top:${rc.y}px;width:${bw}px;height:${bh}px;">
+    ${(!inDungeon && !anc.t.isWorldBoss && !anc.t.gateBossDepth && (anc.t.isMiniBoss || anc.t.isBig2x2)) ? `<div class="boss-corner-crown">${renderCrownSVG()}</div>` : ""}
     ${anc.t.skillTelegraphed ? `<div class="boss-charge-ring"></div>` : anc.t.leapTelegraphed ? `<div class="boss-charge-ring leap"></div>` : ""}${_artHtml}
     <div class="tile-hp-bar" style="height:6px;bottom:6px;left:8px;right:8px;"><div class="tile-hp-fill boss" style="width:${pct}%"></div></div>
     <div class="tile-atk-bar" style="bottom:2px;left:10px;right:10px;height:2.5px;"><div class="tile-atk-fill ${barCls}" id="atkbar-${anc.t.id}" style="width:${atkPct}%"></div></div>
@@ -1353,11 +1394,11 @@ function buildTileInnerHTML(t) {
       ${t.tier === "rare" ? `<div class="rare-ring"></div>` : ""}
       ${t.tier === "elite" ? `<div class="elite-rune-ring ${t.hasFlameCharge ? "flame" : ""}"></div>` : ""}
       ${t.isMiniBoss ? `<div class="miniboss-ring"></div>` : ""}
+      ${(!inDungeon && t.isMiniBoss) ? `<div class="boss-corner-crown is-tile">${renderCrownSVG()}</div>` : ""}
       ${renderMonsterSVG(t.monsterId, t.tier, t.isMiniBoss)}
     </div>
     ${t.isThief ? `<div class="tier-badge" style="background:linear-gradient(90deg,#991b1b,#b45309);color:#fef08a;border:1px solid #fde047;">盜賊</div>` : (t.tier === "rare" ? `<div class="tier-badge rare">稀有</div>` : "")}
     ${t.tier === "elite" ? `<div class="tier-badge ${t.hasFlameCharge ? "elite-flame" : "elite"}">${t.hasFlameCharge ? "🔥菁英" : "菁英"}</div>` : ""}
-    ${t.isMiniBoss ? `<div class="tier-badge miniboss">小BOSS</div>` : ""}
     ${t.hasFlameCharge ? `<div class="skill-pips"><span class="skill-pip ${fcPips >= 1 || isFlameNext ? "on" : ""}"></span><span class="skill-pip ${fcPips >= 2 || isFlameNext ? "on" : ""}"></span><span class="skill-pip ${isFlameNext ? "on" : ""}"></span></div>` : ""}
     ${t.chargingDir ? `<div class="charge-telegraph-arrow" style="top:50%;left:50%;">${t.chargingDir.arrow}</div>` : ""}
     ${t.isBossAnchor || t.isMiniBoss ? "" : `<div class="monster-lv-tag">Lv.${t.lv || 1}</div>`}
@@ -2158,10 +2199,10 @@ function breakTile(r, c, bonusQtyMult = 1.0, bonusLinkSize = 1, fromExplosion = 
   if (!inDungeon && !hasWildMiniBossOnGrid() && Math.random() < WILD_MINIBOSS_SPAWN_RATE) {
     const mb = createMonsterTile(currentFloorIdx, null, null, true);
     if (!suppressBig2x2Spawn && Math.random() < 0.35 && trySpawn2x2Monster(r, c, mb)) {
-      setTicker("💥 巨型 2×2 小 BOSS 撞破四格礦脈現身（強度+100%）！");
+      setTicker("💥 巨型 2×2 BOSS 撞破四格礦脈現身（強度+100%）！");
     } else {
       grid[r][c] = mb;
-      spawnBurst(r, c, "merge-elite", 1.5); spawnFloatText(r, c, "小BOSS現身！", "crit");
+      spawnBurst(r, c, "merge-elite", 1.5); spawnFloatText(r, c, "BOSS現身！", "crit");
     }
     return;
   }
@@ -4036,7 +4077,7 @@ function confirmDescendDungeonFloor() {
   commitPendingChestRewardIfAny();
   dungeonFloor = Math.min(getDungeonMaxFloors(dungeonTier), dungeonFloor + 1);
   generateMineGrid();
-  showFloorBanner(`【${DUNGEON_TIERS[dungeonTier].name}】第 ${dungeonFloor}/${getDungeonMaxFloors(dungeonTier)} 層`, dungeonFloor === 3 ? "雷霆深淵魔龍登場！" : "靜止 40 格・挖出樓梯前進");
+  if (!isDungeonBossFloor(dungeonTier, dungeonFloor)) showFloorBanner(`【${DUNGEON_TIERS[dungeonTier].name}】第 ${dungeonFloor}/${getDungeonMaxFloors(dungeonTier)} 層`, "靜止 40 格・挖出樓梯前進");
   updateHUD(); syncCombatBgm();
 }
 
